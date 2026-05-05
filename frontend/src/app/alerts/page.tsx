@@ -104,8 +104,8 @@ export default function AlertsPage() {
         type: a.alert_type,
         level: ul,
         time: new Date(a.triggered_at).toLocaleString('zh-CN'),
-        description: `${a.reason ?? a.alert_type} · 轨迹 #${a.track_id ?? '—'} · job ${a.job_id ?? '—'}${
-          a.ai_combined_score != null ? ` · AI异常分 ${a.ai_combined_score.toFixed(2)}` : ''
+        description: `${a.reason ?? a.alert_type} · 轨迹 #${a.track_id ?? '—'} · 分析任务 ${a.job_id ?? '—'}${
+          a.ai_combined_score != null ? ` · 智能异常分 ${a.ai_combined_score.toFixed(2)}` : ''
         }`,
         location:
           a.camera_id != null ? `摄像头 ID ${a.camera_id}` : '未绑定摄像头（离线任务）',
@@ -158,7 +158,7 @@ export default function AlertsPage() {
     <Sidebar currentPath="/alerts">
       <Header
         title="告警中心"
-        subtitle="轨迹规则 + IsolationForest / GRU 自编码器（模型见 models/）"
+        subtitle="告警分级、证据存证、轨迹归属和人工反馈闭环"
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30">
             <div className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />

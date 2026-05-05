@@ -6,6 +6,7 @@
 
 当前项目口径：
 
+- 产品名称：灵犀巡防
 - 后端：FastAPI + SQLAlchemy + SQLite
 - 前端：Next.js 16 + React
 - 部署：支持源码启动，也支持 Docker Compose

@@ -1,9 +1,9 @@
 /**
- * FastAPI 后端（智慧园区安防平台）
+ * FastAPI 后端（灵犀巡防）
  * NEXT_PUBLIC_API_BASE_URL，默认 http://127.0.0.1:8000
  */
 
-export const TOKEN_STORAGE_KEY = 'smartguard_access_token';
+export const TOKEN_STORAGE_KEY = 'lingxi_patrol_access_token';
 
 export function getApiBase(): string {
   return (

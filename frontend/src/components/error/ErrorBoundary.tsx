@@ -114,11 +114,11 @@ export class ErrorBoundary extends Component<Props, State> {
                   如果问题持续存在，请联系技术支持
                 </p>
                 <a
-                  href="mailto:support@smartguard.com"
+                  href="mailto:support@lingxi-patrol.com"
                   className="inline-flex items-center gap-2 text-sm text-cyan-400 hover:text-cyan-300 transition-colors"
                 >
                   <Mail className="w-4 h-4" />
-                  support@smartguard.com
+                  support@lingxi-patrol.com
                 </a>
               </div>
             </div>

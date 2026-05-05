@@ -165,7 +165,7 @@ export default function SettingsPage() {
       const next = await patchSettings({ reset_to_yaml_defaults: true });
       setPipelineDraft(settingsDraft(next));
       await mutateSettings(next, false);
-    }, '已恢复 YAML 默认配置');
+    }, '已恢复默认设置');
   }
 
   async function saveProfile() {
@@ -251,9 +251,9 @@ export default function SettingsPage() {
     ['high_fp_threshold', '高误报阈值', 0.05, 0.95, 0.01],
     ['max_consecutive_frames', 'M 上限', 3, 30, 1],
     ['ml_iforest_min_anomaly_01', 'IForest 阈值', 0.05, 0.99, 0.01],
-    ['ml_gru_min_anomaly_01', 'GRU-AE 阈值', 0.05, 0.99, 0.01],
+    ['ml_gru_min_anomaly_01', '时序模型阈值', 0.05, 0.99, 0.01],
     ['retrain_feedback_delay_sec', '反馈后训练延迟秒', 0, 86400, 1],
-    ['rtsp_max_workers', 'RTSP 并发数', 1, 32, 1],
+    ['rtsp_max_workers', '视频流并发数', 1, 32, 1],
     ['stream_alert_merge_sec', '流式告警合并秒', 5, 600, 1],
   ];
 
@@ -301,7 +301,7 @@ export default function SettingsPage() {
                 <p className="text-sm text-slate-400">管理员可调整告警阈值、模型策略和视频流处理参数。</p>
               </div>
               {!st ? (
-                <p className="text-slate-400 flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />加载配置…</p>
+                <p className="text-slate-400 flex items-center gap-2"><Loader2 className="w-5 h-5 animate-spin" />加载设置…</p>
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -340,7 +340,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex flex-wrap gap-4 text-sm text-slate-300">
                       {[
-                        ['ml_enabled', '启用 ML'],
+                        ['ml_enabled', '启用智能模型'],
                         ['ml_emit_separate_alerts', '输出单独模型告警'],
                         ['retrain_on_feedback', '反馈触发训练'],
                       ].map(([key, label]) => (
@@ -357,12 +357,12 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex gap-3">
                       <button type="button" onClick={savePipeline} disabled={!isAdmin || busy} className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm disabled:opacity-50">
-                        保存配置
+                        保存设置
                       </button>
                       <button type="button" onClick={resetPipeline} disabled={!isAdmin || busy} className="px-4 py-2 rounded-xl bg-cyan-600 text-white text-sm disabled:opacity-50">
-                        恢复 YAML 默认
+                        恢复默认设置
                       </button>
-                      {!isAdmin && <span className="text-xs text-slate-500 self-center">仅管理员可修改配置。</span>}
+                      {!isAdmin && <span className="text-xs text-slate-500 self-center">仅管理员可修改设置。</span>}
                     </div>
                   </div>
                 </>
@@ -458,8 +458,8 @@ export default function SettingsPage() {
               <h3 className="text-lg font-bold text-white">角色权限</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {[
-                  { name: '管理员', desc: '可管理用户、系统策略、安全日志和所有业务配置', count: roleStats.admin },
-                  { name: '值班人员', desc: '可查看与处理告警、维护摄像头和业务资料，不能修改管理员配置', count: roleStats.guard },
+                  { name: '管理员', desc: '可管理用户、系统策略、安全日志和所有业务设置', count: roleStats.admin },
+                  { name: '值班人员', desc: '可查看与处理告警、维护摄像头和业务资料，不能修改管理员设置', count: roleStats.guard },
                   { name: '启用账号', desc: '当前可登录账号数量', count: roleStats.active },
                   { name: '停用账号', desc: '已被管理员禁用的账号数量', count: roleStats.disabled },
                 ].map((role) => (

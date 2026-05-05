@@ -18,7 +18,7 @@ from app.schemas import (
     PersonUpdate,
     TrackIdentityOut,
 )
-from services.face_recognition_service import embedding_from_file
+from services.face_recognition_service import embedding_from_profile_file
 
 router = APIRouter()
 
@@ -83,7 +83,11 @@ async def upload_face(
     out_abs.parent.mkdir(parents=True, exist_ok=True)
     data = await file.read()
     out_abs.write_bytes(data)
-    embedding, quality = embedding_from_file(out_abs)
+    try:
+        embedding, quality = embedding_from_profile_file(out_abs)
+    except ValueError as exc:
+        out_abs.unlink(missing_ok=True)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     profile = FaceProfile(
         person_id=person_id,
         image_path=rel,

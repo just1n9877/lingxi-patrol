@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
@@ -12,6 +13,22 @@ from app.schemas import AssistantRequest, AssistantResponse
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+_RULE_TYPE_KEYWORDS = {
+    "line_crossing": ["越线", "边界", "跨线", "警戒线"],
+    "area": ["区域", "禁区", "危险区", "闯入"],
+    "door": ["门", "入口", "出口", "门口"],
+    "direction": ["方向", "逆行", "单向"],
+    "object_proximity": ["靠近", "敏感点", "配电箱", "服务器柜"],
+}
+
+_DEFAULT_GEOMETRY = {
+    "area": {"points": [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]},
+    "line_crossing": {"points": [[0.2, 0.5], [0.8, 0.5]]},
+    "door": {"points": [[0.4, 0.35], [0.6, 0.35], [0.6, 0.65], [0.4, 0.65]], "forbidden_direction": "outside_to_inside"},
+    "direction": {"allowed_direction": "left_to_right", "points": [[0.2, 0.5], [0.8, 0.5]]},
+    "object_proximity": {"point": [0.5, 0.5], "radius": 0.08},
+}
 
 
 def _dt(value: object) -> str | None:
@@ -77,6 +94,85 @@ def _assistant_context(db: Session) -> dict:
     }
 
 
+def _looks_like_rule_create(message: str) -> bool:
+    return "规则" in message and any(word in message for word in ["添加", "新建", "创建", "增加", "帮我加"])
+
+
+def _detect_rule_type(message: str) -> str | None:
+    for rule_type, keywords in _RULE_TYPE_KEYWORDS.items():
+        if any(keyword in message for keyword in keywords):
+            return rule_type
+    return None
+
+
+def _extract_int(message: str, patterns: list[str], default: int) -> int:
+    for pattern in patterns:
+        match = re.search(pattern, message)
+        if match:
+            return int(match.group(1))
+    return default
+
+
+def _match_camera(message: str, db: Session) -> Camera | None:
+    id_match = re.search(r"(?:摄像头|相机|camera)\s*#?\s*(\d+)", message, flags=re.IGNORECASE)
+    if id_match:
+        camera = db.query(Camera).filter(Camera.id == int(id_match.group(1))).first()
+        if camera is not None:
+            return camera
+
+    cameras = db.query(Camera).order_by(Camera.id.asc()).all()
+    for camera in cameras:
+        if camera.name and camera.name in message:
+            return camera
+    return None
+
+
+def _try_create_rule_from_message(message: str, db: Session) -> tuple[str, list[str]] | None:
+    if not _looks_like_rule_create(message):
+        return None
+
+    rule_type = _detect_rule_type(message)
+    camera = _match_camera(message, db)
+    offline = any(word in message for word in ["离线", "不绑定摄像头", "不绑定"])
+    missing: list[str] = []
+    if rule_type is None:
+        missing.append("规则类型（区域、越线、门口、方向或敏感点）")
+    if camera is None and not offline:
+        missing.append("绑定摄像头（可以说摄像头编号或名称；离线任务请说明不绑定摄像头）")
+    if missing:
+        return (
+            "可以，我需要先补充这些信息：" + "、".join(missing) + "。"
+            "例如：帮我添加东门摄像头的越线规则，风险等级 4，停留阈值 8 秒。",
+            ["补充摄像头", "选择规则类型", "打开规则页面"],
+        )
+
+    assert rule_type is not None
+    risk_level = min(max(_extract_int(message, [r"风险等级\s*(\d)", r"风险\s*(\d)"], 3), 1), 5)
+    dwell_threshold = float(_extract_int(message, [r"停留阈值\s*(\d+)", r"(\d+)\s*秒"], 8))
+    name_match = re.search(r"[“\"']([^“\"']{2,40})[”\"']", message)
+    name = name_match.group(1) if name_match else f"{camera.name if camera else '离线任务'}{rule_type}规则"
+    rule = SceneRule(
+        camera_id=camera.id if camera else None,
+        name=name,
+        rule_type=rule_type,
+        geometry=_DEFAULT_GEOMETRY[rule_type],
+        risk_level=risk_level,
+        is_enabled=True,
+        schedule_json={"authorized_windows": [{"start": "06:00", "end": "22:00"}]},
+        allowed_direction="left_to_right" if rule_type == "direction" else None,
+        dwell_threshold_sec=dwell_threshold,
+        config_json={"created_from": "assistant", "source_message": message[:500]},
+    )
+    db.add(rule)
+    db.commit()
+    db.refresh(rule)
+    return (
+        f"已创建并启用规则「{rule.name}」。类型：{rule_type}，风险等级：{risk_level}/5，"
+        f"停留阈值：{dwell_threshold:g} 秒。默认区域已生成，你可以到场景规则页面用鼠标微调框选位置。",
+        ["打开场景规则", "继续添加规则", "查看摄像头"],
+    )
+
+
 def _answer_from_context(message: str, db: Session) -> tuple[str, list[str]]:
     text = message.lower()
     alerts_total = db.query(Alert).count()
@@ -131,6 +227,13 @@ def chat(
     user: User = Depends(get_current_user),
 ) -> AssistantResponse:
     db.add(AssistantMessage(user_id=user.id, role="user", content=body.message))
+    action_result = _try_create_rule_from_message(body.message, db)
+    if action_result is not None:
+        answer, suggestions = action_result
+        db.add(AssistantMessage(user_id=user.id, role="assistant", content=answer, created_at=datetime.now(timezone.utc)))
+        db.commit()
+        return AssistantResponse(answer=answer, suggestions=suggestions, source="assistant_action")
+
     fallback_answer, suggestions = _answer_from_context(body.message, db)
     answer = fallback_answer
     source = "local_rules_no_deepseek_key"

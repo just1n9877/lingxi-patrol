@@ -279,7 +279,7 @@ export default function DevicesPage() {
                 {/* 性能指标 */}
                 <div className="grid grid-cols-3 gap-3">
                     {[
-                    { label: 'CPU', value: device.cpu_percent },
+                    { label: '处理器', value: device.cpu_percent },
                     { label: '内存', value: device.memory_percent },
                     { label: '磁盘', value: device.disk_percent },
                   ].map((metric, index) => (
@@ -368,22 +368,52 @@ export default function DevicesPage() {
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input value={newDevice.name} onChange={(e) => setNewDevice({ ...newDevice, name: e.target.value })} placeholder="设备名称" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <select value={newDevice.device_type} onChange={(e) => setNewDevice({ ...newDevice, device_type: e.target.value })} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
-                {Object.entries(deviceTypeConfig).map(([key, cfg]) => <option key={key} value={key}>{cfg.label}</option>)}
-              </select>
-              <input value={newDevice.location} onChange={(e) => setNewDevice({ ...newDevice, location: e.target.value })} placeholder="位置" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newDevice.ip_address} onChange={(e) => setNewDevice({ ...newDevice, ip_address: e.target.value })} placeholder="IP 地址" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <select value={newDevice.status} onChange={(e) => setNewDevice({ ...newDevice, status: e.target.value })} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
-                <option value="online">在线</option>
-                <option value="warning">告警</option>
-                <option value="offline">离线</option>
-              </select>
-              <input value={newDevice.uptime} onChange={(e) => setNewDevice({ ...newDevice, uptime: e.target.value })} placeholder="运行时间，如 3天2小时" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input type="number" min={0} max={100} value={newDevice.cpu_percent} onChange={(e) => setNewDevice({ ...newDevice, cpu_percent: Number(e.target.value) })} placeholder="CPU %" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input type="number" min={0} max={100} value={newDevice.memory_percent} onChange={(e) => setNewDevice({ ...newDevice, memory_percent: Number(e.target.value) })} placeholder="内存 %" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input type="number" min={0} max={100} value={newDevice.disk_percent} onChange={(e) => setNewDevice({ ...newDevice, disk_percent: Number(e.target.value) })} placeholder="磁盘 %" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newDevice.notes} onChange={(e) => setNewDevice({ ...newDevice, notes: e.target.value })} placeholder="备注" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">设备名称（必填，例：流媒体服务器 1）</span>
+                <input value={newDevice.name} onChange={(e) => setNewDevice({ ...newDevice, name: e.target.value })} placeholder="请输入设备名称" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">设备类型（用于分类筛选和联动分析）</span>
+                <select value={newDevice.device_type} onChange={(e) => setNewDevice({ ...newDevice, device_type: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  {Object.entries(deviceTypeConfig).map(([key, cfg]) => <option key={key} value={key}>{cfg.label}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">部署位置（机房、楼层或监控点位）</span>
+                <input value={newDevice.location} onChange={(e) => setNewDevice({ ...newDevice, location: e.target.value })} placeholder="例：中心机房 A 柜" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">网络地址（设备管理地址，可选）</span>
+                <input value={newDevice.ip_address} onChange={(e) => setNewDevice({ ...newDevice, ip_address: e.target.value })} placeholder="例：192.168.1.10" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">当前状态</span>
+                <select value={newDevice.status} onChange={(e) => setNewDevice({ ...newDevice, status: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  <option value="online">在线</option>
+                  <option value="warning">告警</option>
+                  <option value="offline">离线</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">运行时间（用于判断设备稳定性）</span>
+                <input value={newDevice.uptime} onChange={(e) => setNewDevice({ ...newDevice, uptime: e.target.value })} placeholder="例：3天2小时" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">处理器占用率（0-100%）</span>
+                <input type="number" min={0} max={100} value={newDevice.cpu_percent} onChange={(e) => setNewDevice({ ...newDevice, cpu_percent: Number(e.target.value) })} placeholder="例：35" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">内存占用率（0-100%）</span>
+                <input type="number" min={0} max={100} value={newDevice.memory_percent} onChange={(e) => setNewDevice({ ...newDevice, memory_percent: Number(e.target.value) })} placeholder="例：48" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">磁盘占用率（0-100%）</span>
+                <input type="number" min={0} max={100} value={newDevice.disk_percent} onChange={(e) => setNewDevice({ ...newDevice, disk_percent: Number(e.target.value) })} placeholder="例：62" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">备注（维护人、用途或异常说明）</span>
+                <input value={newDevice.notes} onChange={(e) => setNewDevice({ ...newDevice, notes: e.target.value })} placeholder="请输入备注" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
             </div>
             <div className="flex justify-end gap-3 mt-6">
               <button type="button" onClick={() => { setShowAddModal(false); setEditingDevice(null); }} className="px-5 py-2.5 rounded-xl bg-slate-700 text-white">取消</button>

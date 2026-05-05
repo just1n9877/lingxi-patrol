@@ -37,12 +37,20 @@ const suggestedActions = [
 
 const showAssistantSource = process.env.NEXT_PUBLIC_SHOW_ASSISTANT_SOURCE === 'true';
 
+function sourceLabel(source?: string): string | null {
+  if (!source || source === 'deepseek') return null;
+  if (source === 'assistant_action') return '已通过系统接口执行操作';
+  if (source.includes('no_deepseek_key')) return '当前电脑未检测到 DeepSeek 密钥，已使用本地助手回答';
+  if (source.includes('deepseek_error')) return 'DeepSeek 暂时不可用，已使用本地助手回答';
+  return null;
+}
+
 export default function AssistantPage() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: '1',
       role: 'assistant',
-      content: '您好！我是SmartGuard AI助手，可以帮您：\n\n• 查询系统运行状态和安全态势\n• 分析告警数据并提供处理建议\n• 调取摄像头画面和人员通行记录\n• 生成各类统计报告\n\n请问有什么可以帮您的？',
+      content: '您好！我是灵犀巡防智能助手，可以帮您：\n\n• 查询系统运行状态和安全态势\n• 分析告警数据并提供处理建议\n• 调取摄像头画面和人员通行记录\n• 生成各类统计报告\n• 信息完整时直接创建规则，信息不足时先追问\n\n请问有什么可以帮您的？',
       timestamp: new Date(),
       suggestions: ['今日安全态势如何？', '有哪些待处理的告警？', '生成今日报告']
     }
@@ -112,12 +120,12 @@ export default function AssistantPage() {
   return (
     <Sidebar currentPath="/assistant">
       <Header 
-        title="AI助手" 
-        subtitle="智能安防问答与数据分析"
+        title="灵犀巡防 · 智能助手" 
+        subtitle="智能安防问答、数据分析与业务操作"
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
             <Bot className="w-4 h-4 text-cyan-400" />
-            <span className="text-cyan-400 text-sm font-medium">AI在线</span>
+            <span className="text-cyan-400 text-sm font-medium">助手在线</span>
           </div>
         }
       />
@@ -161,8 +169,13 @@ export default function AssistantPage() {
                 }`}>
                   <Clock className="w-3 h-3" />
                   <span>{message.timestamp.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</span>
-                  {showAssistantSource && message.source && <span>来源：{message.source}</span>}
+                  {(showAssistantSource && message.source) && <span>来源：{message.source}</span>}
                 </div>
+                {message.role === 'assistant' && sourceLabel(message.source) && (
+                  <div className="mt-2 text-xs text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1 inline-block">
+                    {sourceLabel(message.source)}
+                  </div>
+                )}
 
                 {/* 建议操作 */}
                 {message.suggestions && message.role === 'assistant' && (

@@ -5,12 +5,12 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'SmartGuard AI | 智慧园区AI安防系统',
-    template: '%s | SmartGuard AI',
+    default: '灵犀巡防 | 智慧园区智能巡防平台',
+    template: '%s | 灵犀巡防',
   },
-  description: '智慧园区AI安防系统 - 高端大气、安全可靠的管理平台',
-  keywords: ['智慧园区', 'AI安防', '监控系统', '人脸识别', '智能安防'],
-  authors: [{ name: 'SmartGuard Team' }],
+  description: '灵犀巡防 — 智慧园区智能巡防与安防管理平台',
+  keywords: ['灵犀巡防', '智慧园区', '智能巡防', '安防', '监控系统', '人脸识别', '告警管理'],
+  authors: [{ name: '灵犀巡防' }],
   robots: {
     index: false,
     follow: false,

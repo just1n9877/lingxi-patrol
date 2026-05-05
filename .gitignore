@@ -33,6 +33,16 @@ frontend/.turbo/
 storage/frames/*
 !storage/frames/.gitkeep
 
+# 人脸模板、轨迹截图、分析任务视频（运行时生成）
+storage/faces/**
+!storage/faces/.gitkeep
+storage/videos/**
+!storage/videos/.gitkeep
+
+# 演示/本地视频目录（勿提交大体积 mp4）
+data/videos/*
+!data/videos/.gitkeep
+
 # 模型权重等（若以后下载到仓库内）
 *.pt
 *.pth

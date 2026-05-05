@@ -178,7 +178,7 @@ export default function DashboardPage() {
                             <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800/50">{alert.level}</span>
                           </div>
                           <p className="text-sm text-slate-400">
-                            轨迹 #{alert.track_id ?? '—'} · job {alert.job_id ?? '—'}
+                            轨迹 #{alert.track_id ?? '—'} · 分析任务 {alert.job_id ?? '—'}
                           </p>
                         </div>
                         <div className="text-right text-xs text-slate-500">
@@ -259,7 +259,7 @@ export default function DashboardPage() {
               {jobStatusLines.length === 0 && <p className="text-slate-500 text-sm">暂无数据</p>}
               {jobStatusLines.map(({ k, v }) => (
                 <div key={k} className="flex items-center justify-between text-sm">
-                  <span className="text-slate-400">{k}</span>
+                  <span className="text-slate-400">{k === 'completed' ? '已完成' : k === 'running' ? '分析中' : k === 'failed' ? '失败' : k === 'pending' ? '排队中' : k}</span>
                   <span className="text-cyan-400 font-medium">{v}</span>
                 </div>
               ))}
@@ -275,7 +275,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-3">
               <Link
                 href="/alerts"
-                className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-cyan-500/40 transition-all flex items-center gap-3"
+                className="min-h-20 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-cyan-500/40 transition-all flex items-center gap-3"
               >
                 <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
                   <Eye className="w-5 h-5 text-cyan-400" />
@@ -284,19 +284,23 @@ export default function DashboardPage() {
               </Link>
               <Link
                 href="/analytics"
-                className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-amber-500/40 transition-all flex items-center gap-3"
+                className="min-h-20 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-amber-500/40 transition-all flex items-center gap-3"
               >
                 <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
                   <AlertTriangle className="w-5 h-5 text-amber-400" />
                 </div>
                 <span className="text-sm font-medium text-white">数据分析</span>
               </Link>
-              <Link href="/rules" className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-emerald-500/40 transition-all flex items-center gap-3">
-                <Map className="w-5 h-5 text-emerald-400" />
+              <Link href="/rules" className="min-h-20 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-emerald-500/40 transition-all flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                  <Map className="w-5 h-5 text-emerald-400" />
+                </div>
                 <span className="text-sm font-medium text-white">场景规则</span>
               </Link>
-              <Link href="/settings" className="p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-purple-500/40 transition-all flex items-center gap-3">
-                <Settings className="w-5 h-5 text-purple-400" />
+              <Link href="/settings" className="min-h-20 p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-purple-500/40 transition-all flex items-center gap-3">
+                <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
+                  <Settings className="w-5 h-5 text-purple-400" />
+                </div>
                 <span className="text-sm font-medium text-white">系统设置</span>
               </Link>
             </div>

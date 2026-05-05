@@ -48,6 +48,27 @@ def embedding_from_file(path: str | Path) -> tuple[list[float], float]:
     return embedding_from_image(img)
 
 
+def embedding_from_profile_file(path: str | Path) -> tuple[list[float], float]:
+    """上传人员模板时要求图片中有且仅有一张可检测人脸。"""
+    img = cv2.imread(str(path))
+    if img is None:
+        raise ValueError("无法读取人脸图片")
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    cascade_path = Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml"
+    detector = cv2.CascadeClassifier(str(cascade_path))
+    faces = detector.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(40, 40)) if not detector.empty() else []
+    if len(faces) == 0:
+        raise ValueError("未检测到清晰人脸，请上传正脸或更清晰的照片")
+    if len(faces) > 1:
+        raise ValueError("图片中检测到多张人脸，请上传单人照片")
+    x, y, w, h = max(faces, key=lambda item: item[2] * item[3])
+    face = img[y : y + h, x : x + w]
+    embedding, quality = embedding_from_image(face)
+    if quality < 0.08:
+        raise ValueError("人脸照片质量过低，请更换更清晰的照片")
+    return embedding, quality
+
+
 def crop_face_candidate(frame_bgr: np.ndarray, x1: float, y1: float, x2: float, y2: float) -> np.ndarray:
     h, w = frame_bgr.shape[:2]
     ix1 = max(0, min(w - 1, int(x1)))

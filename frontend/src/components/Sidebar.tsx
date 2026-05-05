@@ -3,10 +3,11 @@
 import { useState, createContext, useContext, useEffect, ReactNode } from 'react';
 import Link from 'next/link';
 import {
-  Shield, Camera, AlertTriangle, Fingerprint, MessageSquare, BarChart3, HardDrive, LogOut, Settings, Map,
+  Shield, Camera, AlertTriangle, Fingerprint, MessageSquare, BarChart3, HardDrive, LogOut, Settings, Map, UserCheck,
   ChevronLeft, ChevronRight, Grid3X3, TrendingUp, TrendingDown, Menu, X
 } from 'lucide-react';
 import { clearAuth } from '@/lib/api';
+import { FloatingAssistant } from '@/components/FloatingAssistant';
 
 // 侧边栏上下文
 interface SidebarContextType {
@@ -134,9 +135,10 @@ const navItems = [
   { icon: AlertTriangle, label: '告警中心', href: '/alerts' },
   { icon: Map, label: '场景规则', href: '/rules' },
   { icon: Fingerprint, label: '人脸识别', href: '/face' },
-  { icon: MessageSquare, label: 'AI助手', href: '/assistant' },
+  { icon: MessageSquare, label: '灵犀助手', href: '/assistant' },
   { icon: HardDrive, label: '设备管理', href: '/devices' },
   { icon: BarChart3, label: '数据分析', href: '/analytics' },
+  { icon: UserCheck, label: '值守监管', href: '/guard-supervision' },
   { icon: Settings, label: '系统设置', href: '/settings' },
 ];
 
@@ -223,9 +225,9 @@ export function Sidebar({ currentPath, children }: SidebarProps) {
                 </div>
                 <div>
                   <h1 className="text-lg font-bold text-neon whitespace-nowrap" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    SmartGuard
+                    灵犀巡防
                   </h1>
-                  <p className="text-xs text-slate-500 whitespace-nowrap">AI安防系统</p>
+                  <p className="text-xs text-slate-500 whitespace-nowrap">智慧园区智能巡防平台</p>
                 </div>
               </Link>
               
@@ -266,7 +268,7 @@ export function Sidebar({ currentPath, children }: SidebarProps) {
 
         {/* 桌面端侧边栏 */}
         <aside 
-          className={`hidden md:flex sidebar-tech flex-col relative z-20 transition-all duration-300 ease-out ${
+          className={`hidden md:flex sidebar-tech flex-col fixed left-0 top-0 h-screen z-20 transition-all duration-300 ease-out ${
             isExpanded ? 'w-64' : 'w-20'
           }`}
         >
@@ -281,9 +283,9 @@ export function Sidebar({ currentPath, children }: SidebarProps) {
                   isExpanded ? 'w-auto opacity-100' : 'w-0 opacity-0'
                 }`}>
                   <h1 className="text-lg font-bold text-neon whitespace-nowrap" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                    SmartGuard
+                    灵犀巡防
                   </h1>
-                  <p className="text-xs text-slate-500 whitespace-nowrap">AI安防系统</p>
+                  <p className="text-xs text-slate-500 whitespace-nowrap">智慧园区智能巡防平台</p>
                 </div>
               </Link>
               
@@ -373,10 +375,11 @@ export function Sidebar({ currentPath, children }: SidebarProps) {
 
         {/* 主内容区 - 响应式调整 */}
         <main className={`flex-1 flex flex-col relative z-10 overflow-hidden transition-all duration-300 ease-out ${
-          isMobile ? '' : isExpanded ? '' : 'lg:mr-0'
+          isMobile ? '' : isExpanded ? 'md:ml-64' : 'md:ml-20'
         }`}>
           {children}
         </main>
+        <FloatingAssistant />
       </div>
     </SidebarContext.Provider>
   );

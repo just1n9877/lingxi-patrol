@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import useSWR from 'swr';
-import { Camera, Check, Eye, Loader2, Maximize2, Plus, Power, RefreshCw, Search, Video, Wifi, X } from 'lucide-react';
+import { Camera, Check, Eye, Loader2, Maximize2, Minus, Pause, Play, Plus, Power, RefreshCw, Search, Video, Wifi, X } from 'lucide-react';
 import { Header, Sidebar } from '@/components/Sidebar';
 import { createCamera, fetchCameras, prepareCameraWebRtc, startCameraStream, stopCameraStream, type ApiCamera } from '@/lib/api';
 import { useToast } from '@/components/ui/Toast';
@@ -35,7 +35,7 @@ function CameraPreview({
     return (
       <div className="relative aspect-video bg-slate-950 min-h-[320px]">
         <iframe
-          title={`${camera.name} WebRTC`}
+          title={`${camera.name} 实时视频`}
           src={activeWebRtc.pageUrl}
           allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowFullScreen
@@ -61,18 +61,18 @@ function CameraPreview({
             {camera.rtsp_url && activeWebRtc?.loading && (
               <p className="flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                正在连接 WebRTC 实时画面…
+                正在连接实时画面…
               </p>
             )}
             {camera.rtsp_url && activeWebRtc?.error && (
               <div className="space-y-3">
-                <p className="text-red-300">WebRTC 连接失败：{activeWebRtc.error}</p>
+                <p className="text-red-300">实时画面连接失败：{activeWebRtc.error}</p>
                 <button type="button" onClick={onRetry} className="px-3 py-1.5 rounded-lg bg-cyan-500 text-white text-xs hover:bg-cyan-400">
                   重试连接
                 </button>
               </div>
             )}
-            {camera.rtsp_url && !activeWebRtc?.loading && !activeWebRtc?.error && <p>准备 WebRTC 实时画面…</p>}
+            {camera.rtsp_url && !activeWebRtc?.loading && !activeWebRtc?.error && <p>准备实时画面…</p>}
           </div>
         )}
       </div>
@@ -88,6 +88,9 @@ export default function MonitorPage() {
   const [selectedCamera, setSelectedCamera] = useState<ApiCamera | null>(null);
   const [webrtcState, setWebrtcState] = useState<WebRtcState | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [zoom, setZoom] = useState(1);
   const [query, setQuery] = useState('');
   const [newCamera, setNewCamera] = useState({
     name: '',
@@ -116,6 +119,9 @@ export default function MonitorPage() {
   useEffect(() => {
     if (!selectedCamera) {
       setWebrtcState(null);
+      setIsPaused(false);
+      setPlaybackSpeed(1);
+      setZoom(1);
       return;
     }
     if (!selectedCamera.rtsp_url) {
@@ -136,7 +142,7 @@ export default function MonitorPage() {
           setWebrtcState({
             cameraId: selectedCamera.id,
             loading: false,
-            error: e instanceof Error ? e.message : '无法准备 WebRTC 播放地址',
+            error: e instanceof Error ? e.message : '无法准备实时播放地址',
           });
         }
       });
@@ -156,7 +162,7 @@ export default function MonitorPage() {
       setWebrtcState({
         cameraId: selectedCamera.id,
         loading: false,
-        error: e instanceof Error ? e.message : '无法准备 WebRTC 播放地址',
+        error: e instanceof Error ? e.message : '无法准备实时播放地址',
       });
     }
   }
@@ -201,7 +207,7 @@ export default function MonitorPage() {
     <Sidebar currentPath="/monitor">
       <Header
         title="实时监控"
-        subtitle="多摄像头运行状态与视频分析控制"
+        subtitle="多摄像头运行状态、实时画面与联动告警"
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
             <Camera className="w-4 h-4 text-cyan-400" />
@@ -222,6 +228,31 @@ export default function MonitorPage() {
         <div className="dashboard-card rounded-2xl p-4 mb-6 flex items-center gap-3">
           <Search className="w-4 h-4 text-slate-400" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索摄像头或位置" className="flex-1 bg-transparent text-white text-sm focus:outline-none placeholder:text-slate-500" />
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="dashboard-card rounded-2xl p-5 border border-cyan-500/20">
+            <h3 className="text-lg font-bold text-white mb-3">跨监控追踪</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              同一人员或车辆离开一个画面后，可通过出现时间、摄像头拓扑、人体外观特征和轨迹方向进行跨镜关联，形成全局轨迹编号。
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              {['全局轨迹编号', '摄像头拓扑', '时间窗口匹配', '外观特征比对'].map((item) => (
+                <span key={item} className="px-2 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">{item}</span>
+              ))}
+            </div>
+          </div>
+          <div className="dashboard-card rounded-2xl p-5 border border-emerald-500/20">
+            <h3 className="text-lg font-bold text-white mb-3">设备与监控联动</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              摄像头画面可与门禁、烟感、停车位、网络设备和算力节点状态联动。视频异常与设备异常同时出现时，提高告警等级并给出处置建议。
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              {['视频', '门禁', '烟感', '停车位', '设备状态'].map((item) => (
+                <span key={item} className="px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">{item}</span>
+              ))}
+            </div>
+          </div>
         </div>
 
         {isLoading && !cameras && (
@@ -270,8 +301,8 @@ export default function MonitorPage() {
                   <Wifi className={camera.rtsp_url ? 'w-5 h-5 text-emerald-400' : 'w-5 h-5 text-slate-500'} />
                 </div>
                 <div className="flex items-center gap-3 text-xs text-slate-500 mt-3">
-                  <span>风险 {camera.risk_level}</span>
-                  <span>{camera.rtsp_url ? 'RTSP 已配置' : '未配置 RTSP'}</span>
+                  <span>风险等级 {camera.risk_level}/5</span>
+                  <span>{camera.rtsp_url ? '已配置视频流地址' : '未配置视频流地址'}</span>
                 </div>
               </div>
             </div>
@@ -297,10 +328,45 @@ export default function MonitorPage() {
                 <X className="w-5 h-5 text-slate-400" />
               </button>
             </div>
-            <CameraPreview camera={selectedCamera} enlarged webrtc={webrtcState} onRetry={retryWebRtc} />
-            <div className="p-4 flex gap-3">
-              <button type="button" onClick={() => toggleStream(selectedCamera, 'start')} className="px-4 py-2 rounded-xl bg-emerald-500 text-white">启动分析</button>
-              <button type="button" onClick={() => toggleStream(selectedCamera, 'stop')} className="px-4 py-2 rounded-xl bg-slate-700 text-white">停止分析</button>
+            <div className="relative overflow-hidden bg-black" style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}>
+              <CameraPreview camera={selectedCamera} enlarged webrtc={webrtcState} onRetry={retryWebRtc} />
+              {isPaused && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center bg-black/30">
+                  <div className="px-4 py-2 rounded-xl bg-slate-950/80 text-white text-sm border border-white/10">画面已暂停</div>
+                </div>
+              )}
+            </div>
+            <div className="p-4 space-y-4">
+              <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-full w-1/3 bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full" />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setIsPaused((v) => !v)} className="px-4 py-2 rounded-xl bg-cyan-500 text-white flex items-center gap-2">
+                    {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                    {isPaused ? '继续播放' : '暂停画面'}
+                  </button>
+                  <button type="button" onClick={() => document.documentElement.requestFullscreen?.()} className="px-4 py-2 rounded-xl bg-slate-700 text-white flex items-center gap-2">
+                    <Maximize2 className="w-4 h-4" />
+                    全屏
+                  </button>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-slate-300">
+                  <span>倍速</span>
+                  {[0.5, 1, 1.5, 2].map((speed) => (
+                    <button key={speed} type="button" onClick={() => setPlaybackSpeed(speed)} className={`px-2.5 py-1 rounded-lg ${playbackSpeed === speed ? 'bg-cyan-500 text-white' : 'bg-slate-800 text-slate-300'}`}>
+                      {speed}x
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => setZoom((v) => Math.max(1, Number((v - 0.1).toFixed(1))))} className="p-2 rounded-lg bg-slate-800">
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span>{Math.round(zoom * 100)}%</span>
+                  <button type="button" onClick={() => setZoom((v) => Math.min(2, Number((v + 0.1).toFixed(1))))} className="p-2 rounded-lg bg-slate-800">
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -316,11 +382,26 @@ export default function MonitorPage() {
               </button>
             </div>
             <div className="space-y-4">
-              <input value={newCamera.name} onChange={(e) => setNewCamera({ ...newCamera, name: e.target.value })} placeholder="摄像头名称" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newCamera.location} onChange={(e) => setNewCamera({ ...newCamera, location: e.target.value })} placeholder="安装位置" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newCamera.rtsp_url} onChange={(e) => setNewCamera({ ...newCamera, rtsp_url: e.target.value })} placeholder="RTSP 地址，可选" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input type="number" min={1} max={5} value={newCamera.risk_level} onChange={(e) => setNewCamera({ ...newCamera, risk_level: Number(e.target.value) })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <textarea value={newCamera.notes} onChange={(e) => setNewCamera({ ...newCamera, notes: e.target.value })} placeholder="备注" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm min-h-20" />
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">摄像头名称（必填，例：东门入口 1 号）</span>
+                <input value={newCamera.name} onChange={(e) => setNewCamera({ ...newCamera, name: e.target.value })} placeholder="请输入摄像头名称" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">安装位置（用于告警定位）</span>
+                <input value={newCamera.location} onChange={(e) => setNewCamera({ ...newCamera, location: e.target.value })} placeholder="例：园区东门/地下车库 B1" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">视频流地址（可选，支持实时播放接入）</span>
+                <input value={newCamera.rtsp_url} onChange={(e) => setNewCamera({ ...newCamera, rtsp_url: e.target.value })} placeholder="例：rtsp://账号:密码@地址/通道" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">风险等级（1 低 - 5 高，影响告警分级）</span>
+                <input type="number" min={1} max={5} value={newCamera.risk_level} onChange={(e) => setNewCamera({ ...newCamera, risk_level: Number(e.target.value) })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">备注（可选，记录安装说明或维护信息）</span>
+                <textarea value={newCamera.notes} onChange={(e) => setNewCamera({ ...newCamera, notes: e.target.value })} placeholder="请输入备注" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm min-h-20" />
+              </label>
               <button type="button" onClick={handleAddCamera} className="w-full py-2.5 rounded-xl bg-cyan-500 text-white font-medium hover:bg-cyan-400 flex items-center justify-center gap-2">
                 <Check className="w-4 h-4" />
                 确认添加

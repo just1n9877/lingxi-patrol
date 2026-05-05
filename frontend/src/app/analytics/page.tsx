@@ -15,7 +15,6 @@ import {
   runJob,
   uploadJob,
   evidenceToUrl,
-  type ApiAlert,
   type ApiJob,
   type DashboardMetrics,
   type DashboardSummary,
@@ -25,6 +24,13 @@ const summaryFetcher = () => apiFetch<DashboardSummary>('/dashboard/summary');
 const alertsFetcher = () => fetchAlerts(200);
 const metricsFetcher = () => fetchDashboardMetrics();
 const jobsFetcher = () => fetchJobs(20);
+
+const jobStatusLabel: Record<string, string> = {
+  pending: '排队中',
+  running: '分析中',
+  completed: '已完成',
+  failed: '失败',
+};
 
 export default function AnalyticsPage() {
   const { data: summary, isLoading: sLoad } = useSWR('analytics-summary', summaryFetcher, {
@@ -124,7 +130,7 @@ export default function AnalyticsPage() {
       {
         title: '反馈误报占比',
         value: fpPct,
-        change: '基于 Feedback 表',
+        change: '基于人工反馈',
         trend: 'down' as const,
         icon: Shield,
         color: 'emerald' as const,
@@ -140,6 +146,23 @@ export default function AnalyticsPage() {
     ];
   }, [summary]);
 
+  const analysisInsights = useMemo(() => {
+    const topType = typeDistribution[0];
+    const sevenDayTotal = alertTrendData.reduce((sum, item) => sum + item.count, 0);
+    const runningJobs = (jobs ?? []).filter((job) => job.status === 'running' || job.status === 'pending').length;
+    return [
+      sevenDayTotal > 0
+        ? `近 7 日累计 ${sevenDayTotal} 条告警，建议重点复核高发时段和高发点位。`
+        : '近 7 日暂无告警数据，当前页面会在产生告警后自动形成趋势分析。',
+      topType
+        ? `当前最高频告警类型是「${topType.type}」，占比约 ${topType.percentage}%，可优先检查该类规则的区域和阈值。`
+        : '暂无告警类型分布，建议先运行视频分析任务或接入实时监控。',
+      runningJobs > 0
+        ? `仍有 ${runningJobs} 个分析任务处理中，结果完成后会更新统计和图表。`
+        : '当前没有排队或运行中的分析任务，数据处于稳定状态。',
+    ];
+  }, [alertTrendData, jobs, typeDistribution]);
+
   const loading = (sLoad && !summary) || (aLoad && !alerts);
   const latestFpr = metrics?.latest_evaluation?.report_json?.fpr_feedback_approx;
 
@@ -151,7 +174,7 @@ export default function AnalyticsPage() {
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
             <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span className="text-cyan-400 text-sm font-medium">GET /dashboard/summary</span>
+            <span className="text-cyan-400 text-sm font-medium">分析服务已连接</span>
           </div>
         }
       >
@@ -208,7 +231,7 @@ export default function AnalyticsPage() {
               return (
                 <div key={job.id} className="p-3 rounded-xl bg-slate-800/50 border border-slate-700/50 flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-white text-sm">任务 #{job.id} · {job.status}</p>
+                    <p className="text-white text-sm">任务 #{job.id} · {jobStatusLabel[job.status] ?? job.status}</p>
                     <p className="text-xs text-slate-500">告警 {job.alerts_count ?? 0} · 轨迹 {job.trajectory_summaries_count ?? 0}</p>
                     {job.error_message && (
                       <p className="text-xs text-red-300 mt-1 max-w-2xl line-clamp-2" title={job.error_message}>
@@ -227,19 +250,33 @@ export default function AnalyticsPage() {
           </div>
         </div>
 
+        <div className="dashboard-card rounded-2xl p-5 mb-6 border border-emerald-500/20">
+          <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-emerald-400" />
+            智能分析结论
+          </h3>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            {analysisInsights.map((insight, index) => (
+              <div key={index} className="rounded-xl bg-slate-800/50 border border-slate-700/50 p-4 text-sm text-slate-200 leading-relaxed">
+                {insight}
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="dashboard-card rounded-2xl p-5 mb-6 border border-cyan-500/20">
           <h3 className="text-lg font-bold text-white mb-3 flex items-center gap-2">
             <Shield className="w-5 h-5 text-cyan-400" />
-            Holdout 评测与分桶（GET /dashboard/metrics）
+            模型评测与误报分析
           </h3>
           {mLoad && !metrics ? (
             <p className="text-slate-500 text-sm">加载指标…</p>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-slate-400 mb-1">最新评测 FPR（反馈误报近似）</p>
+                <p className="text-slate-400 mb-1">最新误报率评估</p>
                 <p className="text-2xl font-mono text-amber-300">
-                  {latestFpr != null ? `${(Number(latestFpr) * 100).toFixed(2)}%` : '—（admin 执行 POST /admin/evaluation/run）'}
+                  {latestFpr != null ? `${(Number(latestFpr) * 100).toFixed(2)}%` : '暂无评测结果'}
                 </p>
                 {metrics?.latest_evaluation?.created_at && (
                   <p className="text-xs text-slate-500 mt-1">
@@ -248,7 +285,7 @@ export default function AnalyticsPage() {
                 )}
               </div>
               <div>
-                <p className="text-slate-400 mb-2">历史 FPR 曲线（评测次数）</p>
+                <p className="text-slate-400 mb-2">历史误报率变化</p>
                 <div className="flex items-end gap-1 h-24">
                   {(metrics?.evaluation_history ?? []).map((h, i) => {
                     const v = h.fpr_feedback_approx != null ? Number(h.fpr_feedback_approx) : 0;
@@ -266,7 +303,7 @@ export default function AnalyticsPage() {
                 </div>
               </div>
               <div className="md:col-span-2">
-                <p className="text-slate-400 mb-2">全量告警按摄像头 / 离线任务桶</p>
+                <p className="text-slate-400 mb-2">告警来源分布</p>
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(metrics?.alerts_all_time_by_camera_bucket ?? {}).map(([k, v]) => (
                     <span

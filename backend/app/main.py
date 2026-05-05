@@ -41,8 +41,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="智慧园区安防 AI 管理与仿真平台 API",
-    description="认证、轨迹流水线、告警与任务",
+    title="灵犀巡防 API",
+    description="灵犀巡防 — 认证、轨迹流水线、告警与任务",
     version="0.2.0",
     lifespan=lifespan,
 )

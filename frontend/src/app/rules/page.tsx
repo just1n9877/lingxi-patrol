@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import type { MouseEvent } from 'react';
 import useSWR from 'swr';
 import { Camera, Check, Edit, Loader2, Map, Plus, Route, Shield, Target, Trash2, X } from 'lucide-react';
 import { Header, Sidebar } from '@/components/Sidebar';
@@ -30,6 +31,37 @@ const defaultGeometry: Record<string, Record<string, unknown>> = {
   object_proximity: { point: [0.5, 0.5], radius: 0.08 },
 };
 
+const directionOptions = [
+  { value: '', label: '不限制方向' },
+  { value: 'left_to_right', label: '从左到右' },
+  { value: 'right_to_left', label: '从右到左' },
+  { value: 'top_to_bottom', label: '从上到下' },
+  { value: 'bottom_to_top', label: '从下到上' },
+  { value: 'outside_to_inside', label: '由外向内' },
+  { value: 'inside_to_outside', label: '由内向外' },
+];
+
+function parseGeometry(value: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function pointPairs(value: unknown): [number, number][] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((point): point is [number, number] => (
+      Array.isArray(point) &&
+      point.length >= 2 &&
+      typeof point[0] === 'number' &&
+      typeof point[1] === 'number'
+    ))
+    .map(([x, y]) => [Math.min(Math.max(x, 0), 1), Math.min(Math.max(y, 0), 1)]);
+}
+
 function rulesFetcher() {
   return fetchSceneRules();
 }
@@ -55,6 +87,10 @@ export default function RulesPage() {
     geometry: JSON.stringify(defaultGeometry.area, null, 2),
   });
 
+  const geometry = useMemo(() => parseGeometry(form.geometry), [form.geometry]);
+  const geometryPoints = useMemo(() => pointPairs(geometry.points), [geometry]);
+  const sensitivePoint = useMemo(() => pointPairs([geometry.point])[0] ?? [0.5, 0.5], [geometry]);
+
   const stats = useMemo(() => {
     const rows = rules ?? [];
     return {
@@ -71,6 +107,30 @@ export default function RulesPage() {
       geometry: JSON.stringify(defaultGeometry[ruleType] ?? {}, null, 2),
       allowed_direction: ruleType === 'direction' ? 'left_to_right' : '',
     }));
+  }
+
+  function setGeometry(next: Record<string, unknown>) {
+    setForm((prev) => ({ ...prev, geometry: JSON.stringify(next, null, 2) }));
+  }
+
+  function handleCanvasClick(event: MouseEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Number(((event.clientX - rect.left) / rect.width).toFixed(3));
+    const y = Number(((event.clientY - rect.top) / rect.height).toFixed(3));
+    const point: [number, number] = [Math.min(Math.max(x, 0), 1), Math.min(Math.max(y, 0), 1)];
+
+    if (form.rule_type === 'object_proximity') {
+      setGeometry({ ...geometry, point });
+      return;
+    }
+
+    const maxPoints = form.rule_type === 'line_crossing' || form.rule_type === 'direction' ? 2 : 8;
+    const nextPoints = [...geometryPoints, point].slice(-maxPoints);
+    setGeometry({ ...geometry, points: nextPoints });
+  }
+
+  function clearGeometry() {
+    setGeometry(defaultGeometry[form.rule_type] ?? {});
   }
 
   function resetForm() {
@@ -163,7 +223,7 @@ export default function RulesPage() {
   return (
     <Sidebar currentPath="/rules">
       <Header
-        title="场景规则配置"
+        title="场景规则设置"
         subtitle="让系统知道哪些区域、边界、入口、方向和设备属于受控对象"
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
@@ -273,19 +333,82 @@ export default function RulesPage() {
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="规则名称" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <select value={form.camera_id} onChange={(e) => setForm({ ...form, camera_id: e.target.value })} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
-                <option value="">离线任务默认/不绑定摄像头</option>
-                {(cameras ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-              <select value={form.rule_type} onChange={(e) => selectType(e.target.value)} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
-                {ruleTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-              </select>
-              <input type="number" min={1} max={5} value={form.risk_level} onChange={(e) => setForm({ ...form, risk_level: Number(e.target.value) })} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input type="number" min={1} value={form.dwell_threshold_sec} onChange={(e) => setForm({ ...form, dwell_threshold_sec: Number(e.target.value) })} placeholder="停留阈值秒" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={form.allowed_direction} onChange={(e) => setForm({ ...form, allowed_direction: e.target.value })} placeholder="允许方向，如 left_to_right" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">规则名称（必填，例：东门越线检测）</span>
+                <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="请输入规则名称" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">绑定摄像头（不选则用于离线视频任务）</span>
+                <select value={form.camera_id} onChange={(e) => setForm({ ...form, camera_id: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  <option value="">离线任务默认/不绑定摄像头</option>
+                  {(cameras ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">规则类型</span>
+                <select value={form.rule_type} onChange={(e) => selectType(e.target.value)} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  {ruleTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">风险等级（1 低 - 5 高，影响告警颜色和处置优先级）</span>
+                <input type="number" min={1} max={5} value={form.risk_level} onChange={(e) => setForm({ ...form, risk_level: Number(e.target.value) })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">停留阈值（秒，超过后才认为触发）</span>
+                <input type="number" min={1} value={form.dwell_threshold_sec} onChange={(e) => setForm({ ...form, dwell_threshold_sec: Number(e.target.value) })} placeholder="例：8" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">允许方向（方向/门口规则可选）</span>
+                <select value={form.allowed_direction} onChange={(e) => setForm({ ...form, allowed_direction: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  {directionOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
+              </label>
             </div>
-            <textarea value={form.geometry} onChange={(e) => setForm({ ...form, geometry: e.target.value })} className="mt-4 w-full min-h-40 rounded-xl bg-slate-900/80 border border-slate-700/50 text-slate-200 text-sm p-3 font-mono" />
+            <div className="mt-4 rounded-2xl border border-cyan-500/20 bg-slate-900/60 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="text-sm font-medium text-white">可视化规则区域</p>
+                  <p className="text-xs text-slate-500">在画面上点击即可画出危险区域、门口、越线或敏感点；坐标会自动保存。</p>
+                </div>
+                <button type="button" onClick={clearGeometry} className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-200 text-xs">恢复默认</button>
+              </div>
+              <svg viewBox="0 0 100 56" onClick={handleCanvasClick} className="w-full rounded-xl bg-slate-950 border border-slate-700/60 cursor-crosshair">
+                <defs>
+                  <pattern id="rule-grid" width="10" height="10" patternUnits="userSpaceOnUse">
+                    <path d="M 10 0 L 0 0 0 10" fill="none" stroke="rgba(148,163,184,0.16)" strokeWidth="0.5" />
+                  </pattern>
+                </defs>
+                <rect width="100" height="56" fill="url(#rule-grid)" />
+                {form.rule_type === 'object_proximity' ? (
+                  <>
+                    <circle cx={sensitivePoint[0] * 100} cy={sensitivePoint[1] * 56} r={Number(geometry.radius ?? 0.08) * 100} fill="rgba(34,211,238,0.12)" stroke="rgb(34,211,238)" strokeWidth="0.8" />
+                    <circle cx={sensitivePoint[0] * 100} cy={sensitivePoint[1] * 56} r="1.8" fill="rgb(34,211,238)" />
+                  </>
+                ) : (
+                  <>
+                    {geometryPoints.length >= 2 && (
+                      <polyline
+                        points={geometryPoints.map(([x, y]) => `${x * 100},${y * 56}`).join(' ')}
+                        fill={form.rule_type === 'area' || form.rule_type === 'door' ? 'rgba(34,211,238,0.12)' : 'none'}
+                        stroke="rgb(34,211,238)"
+                        strokeWidth="1"
+                      />
+                    )}
+                    {geometryPoints.map(([x, y], index) => (
+                      <g key={`${x}-${y}-${index}`}>
+                        <circle cx={x * 100} cy={y * 56} r="1.8" fill="rgb(34,211,238)" />
+                        <text x={x * 100 + 2.5} y={y * 56 - 2} fill="rgb(203,213,225)" fontSize="3">{index + 1}</text>
+                      </g>
+                    ))}
+                  </>
+                )}
+              </svg>
+              <details className="mt-3">
+                <summary className="text-xs text-slate-400 cursor-pointer">高级：查看/微调坐标数据</summary>
+                <textarea value={form.geometry} onChange={(e) => setForm({ ...form, geometry: e.target.value })} className="mt-3 w-full min-h-32 rounded-xl bg-slate-950 border border-slate-700/50 text-slate-200 text-sm p-3 font-mono" />
+              </details>
+            </div>
             {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
             <div className="flex justify-end gap-3 mt-4">
               <button type="button" onClick={() => { setShowModal(false); resetForm(); }} className="px-5 py-2.5 rounded-xl bg-slate-700 text-white">取消</button>

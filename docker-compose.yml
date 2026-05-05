@@ -1,4 +1,4 @@
-# 智慧园区安防平台：后端 FastAPI + Next.js（standalone）
+# 灵犀巡防：后端 FastAPI + Next.js（standalone）
 # 使用：在项目根执行  docker compose up --build
 #
 # 持久化：database/、storage/ 挂载到命名卷。
@@ -35,8 +35,8 @@ services:
       MEDIAMTX_PUBLIC_WEBRTC_URL: ${MEDIAMTX_PUBLIC_WEBRTC_URL:-http://127.0.0.1:8889}
       MEDIAMTX_ENABLED: "true"
     volumes:
-      - smartguard-database:/app/database
-      - smartguard-storage:/app/storage
+      - lingxi-patrol-database:/app/database
+      - lingxi-patrol-storage:/app/storage
       - ultralytics-cache:/root/.cache
       - ./config:/app/config:ro
       - ./data:/app/data:ro
@@ -56,6 +56,6 @@ services:
       - backend
 
 volumes:
-  smartguard-database:
-  smartguard-storage:
+  lingxi-patrol-database:
+  lingxi-patrol-storage:
   ultralytics-cache:

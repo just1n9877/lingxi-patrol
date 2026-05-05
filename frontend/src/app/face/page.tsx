@@ -54,7 +54,7 @@ export default function FacePage() {
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [faceFile, setFaceFile] = useState<File | null>(null);
+  const [faceFiles, setFaceFiles] = useState<File[]>([]);
   const [newPerson, setNewPerson] = useState({
     name: '',
     person_type: 'employee',
@@ -78,7 +78,7 @@ export default function FacePage() {
 
   function resetPersonForm() {
     setEditingPerson(null);
-    setFaceFile(null);
+    setFaceFiles([]);
     setNewPerson({ name: '', person_type: 'employee', employee_no: '', email: '', phone: '', notes: '' });
     setMessage(null);
   }
@@ -119,14 +119,14 @@ export default function FacePage() {
         await updatePerson(editingPerson.id, { ...payload, is_active: editingPerson.is_active });
       } else {
         const created = await createPerson(payload);
-        if (faceFile) {
-          await uploadFaceProfile(created.id, faceFile);
+        for (const file of faceFiles) {
+          await uploadFaceProfile(created.id, file);
         }
       }
       setShowModal(false);
       resetPersonForm();
       await mutate();
-      setMessage(editingPerson ? '人员已保存' : faceFile ? '人员与人脸照片已保存' : '人员已保存，请继续上传人脸照片');
+      setMessage(editingPerson ? '人员已保存' : faceFiles.length ? '人员与人脸照片已保存' : '人员已保存，请继续上传人脸照片');
     } catch (e) {
       setMessage(e instanceof Error ? e.message : '保存失败');
     } finally {
@@ -220,7 +220,7 @@ export default function FacePage() {
         </div>
 
         <div className="dashboard-card rounded-2xl p-5 mb-6">
-          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><Shield className="w-5 h-5 text-emerald-400" />人员授权配置</h3>
+          <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2"><Shield className="w-5 h-5 text-emerald-400" />人员授权设置</h3>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <select value={authForm.person_id} onChange={(e) => setAuthForm({ ...authForm, person_id: e.target.value })} className="px-3 py-2 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
               <option value="">选择人员</option>
@@ -237,6 +237,31 @@ export default function FacePage() {
             <button type="button" onClick={saveAuthorization} disabled={!authForm.person_id} className="px-4 py-2 rounded-xl bg-emerald-500 text-white disabled:opacity-50">保存授权</button>
           </div>
           <p className="text-xs text-slate-500 mt-3">授权状态会进入告警分级：黑名单、未知人员、未授权人员会提高风险等级。</p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+          <div className="dashboard-card rounded-2xl p-5 border border-cyan-500/20">
+            <h3 className="text-lg font-bold text-white mb-3">人员与路线匹配</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              人员识别结果会与摄像头点位、场景规则和轨迹时间线关联，形成“人员-点位-路线”链路。后续可为员工、访客或施工人员配置允许路线，偏离路线时生成提醒。
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              {['识别人脸', '绑定轨迹', '匹配摄像头顺序', '判断路线偏离'].map((item) => (
+                <span key={item} className="px-2 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">{item}</span>
+              ))}
+            </div>
+          </div>
+          <div className="dashboard-card rounded-2xl p-5 border border-amber-500/20">
+            <h3 className="text-lg font-bold text-white mb-3">遮挡、背影与口罩策略</h3>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              正脸不足时不强行确认身份，系统会降级为“疑似人员”：结合多张人脸模板、人体轨迹、衣着外观、出现位置和连续多帧结果综合判断，低置信度必须人工复核。
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs">
+              {['多照片模板', '人体重识别', '多帧融合', '低置信度复核'].map((item) => (
+                <span key={item} className="px-2 py-1 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20">{item}</span>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
@@ -343,25 +368,44 @@ export default function FacePage() {
               <button type="button" onClick={() => { setShowModal(false); resetPersonForm(); }} className="p-2 rounded-lg hover:bg-slate-700/50"><X className="w-5 h-5 text-slate-400" /></button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <input value={newPerson.name} onChange={(e) => setNewPerson({ ...newPerson, name: e.target.value })} placeholder="姓名" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <select value={newPerson.person_type} onChange={(e) => setNewPerson({ ...newPerson, person_type: e.target.value })} className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
-                <option value="employee">员工</option>
-                <option value="visitor">访客</option>
-                <option value="contractor">施工/运维</option>
-                <option value="blacklist">黑名单</option>
-              </select>
-              <input value={newPerson.employee_no} onChange={(e) => setNewPerson({ ...newPerson, employee_no: e.target.value })} placeholder="员工/访客编号" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newPerson.email} onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} placeholder="邮箱" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newPerson.phone} onChange={(e) => setNewPerson({ ...newPerson, phone: e.target.value })} placeholder="电话" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
-              <input value={newPerson.notes} onChange={(e) => setNewPerson({ ...newPerson, notes: e.target.value })} placeholder="备注" className="px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">姓名（必填，用于人员库显示）</span>
+                <input value={newPerson.name} onChange={(e) => setNewPerson({ ...newPerson, name: e.target.value })} placeholder="请输入姓名" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">人员类型（影响授权和告警等级）</span>
+                <select value={newPerson.person_type} onChange={(e) => setNewPerson({ ...newPerson, person_type: e.target.value })} className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm">
+                  <option value="employee">员工</option>
+                  <option value="visitor">访客</option>
+                  <option value="contractor">施工/运维</option>
+                  <option value="blacklist">黑名单</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">人员编号（工号、访客单号或施工证编号）</span>
+                <input value={newPerson.employee_no} onChange={(e) => setNewPerson({ ...newPerson, employee_no: e.target.value })} placeholder="例：EMP-001" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">邮箱（可选，用于后续通知）</span>
+                <input value={newPerson.email} onChange={(e) => setNewPerson({ ...newPerson, email: e.target.value })} placeholder="example@company.com" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">电话（可选，用于联系确认）</span>
+                <input value={newPerson.phone} onChange={(e) => setNewPerson({ ...newPerson, phone: e.target.value })} placeholder="请输入联系电话" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-xs text-slate-400">备注（可选，记录岗位、来访原因或风险说明）</span>
+                <input value={newPerson.notes} onChange={(e) => setNewPerson({ ...newPerson, notes: e.target.value })} placeholder="请输入备注" className="w-full px-4 py-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-white text-sm" />
+              </label>
             </div>
             {!editingPerson && (
               <label className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-slate-800/50 border border-slate-700/50 px-4 py-3 cursor-pointer hover:border-cyan-500/40">
                 <span className="text-sm text-slate-300">
-                  {faceFile ? `已选择照片：${faceFile.name}` : '选择人脸照片（保存时自动上传并提取特征）'}
+                  {faceFiles.length ? `已选择 ${faceFiles.length} 张照片` : '选择人脸照片（可多选，保存时自动检测并提取特征）'}
+                  <span className="block text-xs text-slate-500 mt-1">建议上传正脸、侧脸、不同光照照片；非人脸或质量过低会由服务端拒绝。</span>
                 </span>
                 <Upload className="w-4 h-4 text-cyan-300" />
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => setFaceFile(e.target.files?.[0] ?? null)} />
+                <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => setFaceFiles(Array.from(e.target.files ?? []).filter((file) => file.type.startsWith('image/')))} />
               </label>
             )}
             <div className="flex justify-end gap-3 mt-6">

@@ -16,7 +16,7 @@ def is_deepseek_configured() -> bool:
 def _system_prompt(context: dict) -> str:
     context_json = json.dumps(context, ensure_ascii=False, default=str, indent=2)
     return (
-        "你是 SmartGuard 智慧园区安防平台的 AI 助手。\n"
+        "你是灵犀巡防智慧园区智能巡防管理平台的 AI 助手。\n"
         "你需要用中文回答，语气专业、简洁、可执行。\n"
         "只能基于用户问题和给定系统上下文回答，不要编造摄像头画面、人员身份、告警证据或实时状态。\n"
         "如果上下文不足以确认事实，请明确说明，并给出下一步应查看的系统页面或数据。\n"

@@ -149,9 +149,9 @@ export default function LoginPage() {
             <Shield className="w-10 h-10 text-cyan-400" />
           </div>
           <h1 className="text-3xl font-bold text-white mb-2 tracking-wider" style={{ fontFamily: 'Orbitron, sans-serif' }}>
-            SmartGuard
+            灵犀巡防
           </h1>
-          <p className="text-slate-400">智慧园区AI安防系统</p>
+          <p className="text-slate-400">智慧园区智能巡防平台</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -270,7 +270,7 @@ export default function LoginPage() {
         {/* 底部信息 */}
         <div className="mt-10 text-center text-xs text-slate-600">
           <p>默认账号: admin / admin123</p>
-          <p className="mt-1">智慧园区AI安防系统 v2.0</p>
+          <p className="mt-1">灵犀巡防 v2.0</p>
         </div>
       </div>
 
