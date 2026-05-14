@@ -110,6 +110,19 @@ class SecurityAuditLog(Base):
     )
 
 
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class Person(Base):
     __tablename__ = "persons"
 
@@ -392,9 +405,39 @@ class Alert(Base):
     job: Mapped[AnalysisJob | None] = relationship("AnalysisJob", back_populates="alerts")
     camera: Mapped[Camera | None] = relationship("Camera", back_populates="alerts")
     feedbacks: Mapped[list[Feedback]] = relationship("Feedback", back_populates="alert")
+    ai_analyses: Mapped[list[AlertAIAnalysis]] = relationship(
+        "AlertAIAnalysis", back_populates="alert", cascade="all, delete-orphan"
+    )
     correlations: Mapped[list[AlertCorrelation]] = relationship(
         "AlertCorrelation", foreign_keys="AlertCorrelation.primary_alert_id", back_populates="primary_alert"
     )
+
+
+class AlertAIAnalysis(Base):
+    __tablename__ = "alert_ai_analyses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    alert_id: Mapped[int] = mapped_column(ForeignKey("alerts.id", ondelete="CASCADE"), index=True)
+    mode: Mapped[str] = mapped_column(String(32), index=True)
+    provider: Mapped[str] = mapped_column(String(64), index=True)
+    model: Mapped[str] = mapped_column(String(128), default="")
+    status: Mapped[str] = mapped_column(String(32), index=True)
+    scene_summary: Mapped[str] = mapped_column(Text, default="")
+    visual_risk_assessment: Mapped[str] = mapped_column(Text, default="")
+    rule_evidence: Mapped[str] = mapped_column(Text, default="")
+    identity_assessment: Mapped[str] = mapped_column(Text, default="")
+    trajectory_assessment: Mapped[str] = mapped_column(Text, default="")
+    false_positive_risk: Mapped[str] = mapped_column(Text, default="")
+    recommended_action: Mapped[str] = mapped_column(Text, default="")
+    confidence: Mapped[float] = mapped_column(Float, default=0.0)
+    evidence_used_json: Mapped[list] = mapped_column(JSON, default=list)
+    raw_model_output: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(timezone.utc), index=True
+    )
+
+    alert: Mapped[Alert] = relationship("Alert", back_populates="ai_analyses")
 
 
 class AlertCorrelation(Base):

@@ -130,6 +130,20 @@ export async function registerApi(username: string, email: string, password: str
   });
 }
 
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>('/auth/password-reset/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function confirmPasswordReset(token: string, newPassword: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>('/auth/password-reset/confirm', {
+    method: 'POST',
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
 export type ApiAlert = {
   id: number;
   job_id: number | null;
@@ -159,6 +173,17 @@ export type ApiAlert = {
   ml_scores?: Record<string, unknown> | null;
   /** 0–1，综合异常分（取子模型 anomaly_01 最大者） */
   ai_combined_score?: number | null;
+  /** Security Operations Agent 对关键帧、轨迹、规则和反馈的研判 */
+  agent_analysis?: {
+    title?: string;
+    risk_label?: string;
+    is_high_risk?: boolean;
+    what_happened?: string;
+    why_triggered?: string;
+    false_positive_risk?: string;
+    recommended_action?: string;
+    evidence?: Record<string, unknown>;
+  } | null;
 };
 
 export type DashboardSummary = {
@@ -197,6 +222,38 @@ export type AlertTrajectory = {
   points: { frame_idx: number; cx: number; cy: number }[];
   narrative: string;
   alert_type: string | null;
+};
+
+export type AlertAnalysisMode = 'multimodal' | 'evidence_only' | 'llm_text_only';
+export type AlertAnalysisStatus = 'success' | 'fallback' | 'failed';
+
+export type AlertAIAnalysis = {
+  id: number;
+  alert_id: number;
+  mode: AlertAnalysisMode;
+  provider: string;
+  model: string;
+  status: AlertAnalysisStatus;
+  scene_summary: string;
+  visual_risk_assessment: string;
+  rule_evidence: string;
+  identity_assessment: string;
+  trajectory_assessment: string;
+  false_positive_risk: string;
+  recommended_action: string;
+  confidence: number;
+  evidence_used: string[];
+  raw_model_output: string | null;
+  error_message: string | null;
+  created_at: string;
+};
+
+export type AIProviderStatus = {
+  evidence_only_available: boolean;
+  ark_vision_configured: boolean;
+  openai_compatible_vision_configured: boolean;
+  deepseek_text_configured: boolean;
+  active_mode: string;
 };
 
 export type ApiCamera = {
@@ -570,6 +627,18 @@ export async function fetchAlertTrajectory(alertId: number): Promise<AlertTrajec
   return apiFetch<AlertTrajectory>(`/alerts/${alertId}/trajectory`);
 }
 
+export async function fetchAlertAnalysis(alertId: number): Promise<AlertAIAnalysis | null> {
+  return apiFetch<AlertAIAnalysis | null>(`/alerts/${alertId}/analysis`);
+}
+
+export async function runAlertAnalysis(alertId: number): Promise<AlertAIAnalysis> {
+  return apiFetch<AlertAIAnalysis>(`/alerts/${alertId}/analysis/run`, { method: 'POST' });
+}
+
+export async function fetchAIProviderStatus(): Promise<AIProviderStatus> {
+  return apiFetch<AIProviderStatus>('/ai/providers/status');
+}
+
 export async function fetchCameras(): Promise<ApiCamera[]> {
   return apiFetch<ApiCamera[]>('/cameras');
 }
@@ -609,6 +678,26 @@ export async function stopCameraStream(cameraId: number): Promise<{ camera_id: n
 
 export async function prepareCameraWebRtc(cameraId: number): Promise<CameraWebRtc> {
   return apiFetch<CameraWebRtc>(`/cameras/${cameraId}/webrtc`, { method: 'POST' });
+}
+
+export async function fetchCameraSnapshot(cameraId: number): Promise<string> {
+  const headers = new Headers();
+  const token = getStoredToken();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  const res = await fetch(`${getApiBase()}/cameras/${cameraId}/snapshot`, { headers });
+  if (!res.ok) {
+    throw await parseErrorResponse(res);
+  }
+
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+export async function uploadReferenceImage(file: File): Promise<string> {
+  return URL.createObjectURL(file);
 }
 
 export async function fetchSceneRules(cameraId?: number): Promise<SceneRule[]> {

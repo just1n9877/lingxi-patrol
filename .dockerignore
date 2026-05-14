@@ -1,20 +1,45 @@
 .git
 .cursor
 .idea
+.pytest_cache
+.venv
+venv
 **/.venv
 **/venv
 **/__pycache__
 *.py[cod]
+*.db
+*.sqlite
 *.db-journal
+.env
+.env.*
 
 frontend/node_modules
 frontend/.next
+frontend/dist
+frontend/build
+frontend/tsconfig.tsbuildinfo
 
-# 运行时由卷挂载持久化
 database/*.db
-
 storage/frames/*
 !storage/frames/.gitkeep
+storage/videos/*
+!storage/videos/.gitkeep
+storage/faces/*
+!storage/faces/.gitkeep
+outputs/*
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.engine
+*.pt
+*.pth
+*.onnx
+*.engine
+*.mp4
+*.mov
+*.avi
+*.mkv
 
 **/npm-debug.log
 **/.DS_Store

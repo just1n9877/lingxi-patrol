@@ -14,6 +14,7 @@ import numpy as np
 from app.database import SessionLocal
 from app.model_registry import sync_active_version_from_db
 from app.models import Alert, AlertCorrelation, AtomicEvent, Camera, CompoundEvent, ZoneTopology
+from app.services.multimodal_analysis import schedule_alert_analysis
 from app.system_config_service import effective_config_for_pipeline, get_or_create_system_config
 from services.alert_engine import AlertEngine
 from services.behavior_analyzer import BehaviorAnalyzer
@@ -176,6 +177,7 @@ def _run_camera_loop(camera_id: int) -> None:
                     db.flush()
                     _add_alert_enhancements(db, alert)
                     db.commit()
+                    schedule_alert_analysis(alert.id)
         finally:
             db.close()
 

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -6,6 +6,7 @@ from app.deps import get_current_user
 from app.media_gateway import MediaGatewayError, prepare_camera_webrtc
 from app.models import Camera, User
 from app.schemas import CameraCreate, CameraOut, CameraUpdate, CameraWebRtcOut
+from app.utils.snapshot import SnapshotDependencyError, SnapshotError, capture_rtsp_snapshot
 
 router = APIRouter()
 
@@ -55,6 +56,30 @@ def get_camera(
     if cam is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Camera not found")
     return cam
+
+
+@router.get("/{camera_id}/snapshot")
+def camera_snapshot(
+    camera_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> Response:
+    cam = db.query(Camera).filter(Camera.id == camera_id).first()
+    if cam is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Camera not found")
+    if not cam.rtsp_url:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="该摄像头未配置 RTSP 地址")
+    if not cam.is_active:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="摄像头离线，请上传参考图片")
+
+    try:
+        data = capture_rtsp_snapshot(cam.rtsp_url)
+    except SnapshotDependencyError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except SnapshotError as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+    return Response(content=data, media_type="image/jpeg")
 
 
 @router.put("/{camera_id}", response_model=CameraOut)
@@ -131,5 +156,4 @@ def stop_stream(
 
     stop_camera_stream(camera_id)
     return {"camera_id": camera_id, "stopped": True}
-
 

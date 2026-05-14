@@ -66,3 +66,29 @@ logs/
 # 外部数据集原始帧/大体积导出（可选；见 docs/dataset_shanghai.md）
 data/external/**
 !data/external/.gitkeep
+
+# Product cleanup additions
+node_modules/
+build/
+frontend/dist/
+frontend/build/
+frontend/tsconfig.tsbuildinfo
+*.db
+*.sqlite
+outputs/*
+!outputs/.gitkeep
+smartpark-security-platform-review/
+smartpark-security-platform-review.zip
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.engine
+*.mp4
+*.mov
+*.avi
+*.mkv
+bus.jpg
+data/images/*
+!data/images/.gitkeep
+docs/screenshots/*
+!docs/screenshots/.gitkeep

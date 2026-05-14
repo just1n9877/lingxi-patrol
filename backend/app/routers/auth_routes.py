@@ -1,11 +1,26 @@
+from datetime import datetime, timedelta, timezone
+import hashlib
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.auth_core import authenticate_user, create_access_token, hash_password, verify_password
+from app.config import settings
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import NotificationPreference, SecurityAuditLog, User, UserRole
-from app.schemas import ChangePasswordRequest, LoginRequest, RegisterRequest, TokenResponse, UserProfileUpdate, UserPublic
+from app.email_service import MailConfigError, send_password_reset_email
+from app.models import NotificationPreference, PasswordResetToken, SecurityAuditLog, User, UserRole
+from app.schemas import (
+    ChangePasswordRequest,
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserProfileUpdate,
+    UserPublic,
+)
 
 router = APIRouter()
 
@@ -17,6 +32,14 @@ def _client_ip(request: Request) -> str | None:
 def write_audit(db: Session, user_id: int | None, action: str, status_: str, detail: str | None, ip: str | None) -> None:
     db.add(SecurityAuditLog(user_id=user_id, action=action, status=status_, detail=detail, ip_address=ip))
     db.commit()
+
+
+def _hash_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _utcnow_naive() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 @router.post("/login", response_model=TokenResponse)
@@ -100,3 +123,54 @@ def change_password(
     db.commit()
     write_audit(db, user.id, "change_password", "success", None, _client_ip(request))
     return {"message": "password updated"}
+
+
+@router.post("/password-reset/request", response_model=dict)
+def request_password_reset(body: PasswordResetRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    user = db.query(User).filter(User.email == body.email).first()
+    generic = {"message": "如果邮箱存在，重置邮件已发送"}
+    if user is None:
+        write_audit(db, None, "password_reset_request", "ignored", body.email, _client_ip(request))
+        return generic
+
+    token = secrets.token_urlsafe(32)
+    row = PasswordResetToken(
+        user_id=user.id,
+        token_hash=_hash_reset_token(token),
+        expires_at=_utcnow_naive() + timedelta(minutes=30),
+    )
+    db.add(row)
+    db.commit()
+
+    reset_url = f"{settings.app_public_url}/login?reset_token={token}"
+    try:
+        send_password_reset_email(body.email, reset_url)
+    except MailConfigError as exc:
+        write_audit(db, user.id, "password_reset_request", "failed", str(exc), _client_ip(request))
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    except OSError as exc:
+        write_audit(db, user.id, "password_reset_request", "failed", str(exc), _client_ip(request))
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="重置邮件发送失败，请稍后重试") from exc
+
+    write_audit(db, user.id, "password_reset_request", "success", None, _client_ip(request))
+    return generic
+
+
+@router.post("/password-reset/confirm", response_model=dict)
+def confirm_password_reset(body: PasswordResetConfirmRequest, request: Request, db: Session = Depends(get_db)) -> dict:
+    token_hash = _hash_reset_token(body.token)
+    row = db.query(PasswordResetToken).filter(PasswordResetToken.token_hash == token_hash).first()
+    now = _utcnow_naive()
+    if row is None or row.used_at is not None or row.expires_at < now:
+        write_audit(db, None, "password_reset_confirm", "failed", "invalid token", _client_ip(request))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="重置链接无效或已过期")
+
+    user = db.query(User).filter(User.id == row.user_id).first()
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="重置链接无效或已过期")
+
+    user.hashed_password = hash_password(body.new_password)
+    row.used_at = now
+    db.commit()
+    write_audit(db, user.id, "password_reset_confirm", "success", None, _client_ip(request))
+    return {"message": "password reset"}

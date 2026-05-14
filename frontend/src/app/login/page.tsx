@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { Shield, Lock, User, Eye, EyeOff, ArrowRight, AlertCircle, X } from 'lucide-react';
-import { loginApi, registerApi } from '@/lib/api';
+import { Shield, Lock, User, Eye, EyeOff, ArrowRight, AlertCircle, X, Mail, KeyRound } from 'lucide-react';
+import { confirmPasswordReset, loginApi, registerApi, requestPasswordReset } from '@/lib/api';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,11 +13,24 @@ export default function LoginPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
   const [error, setError] = useState('');
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Array<{ x: number; y: number; vx: number; vy: number; size: number }>>([]);
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get('reset_token');
+    if (token) {
+      setResetToken(token);
+      setShowForgotPassword(true);
+    }
+  }, []);
 
   // 粒子动画
   useEffect(() => {
@@ -100,6 +113,10 @@ export default function LoginPage() {
       setError(mode === 'register' ? '请输入用户名、邮箱和密码' : '请输入用户名和密码');
       return;
     }
+    if (mode === 'register' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+      setError('请输入有效邮箱，用于后续找回密码');
+      return;
+    }
     
     setIsLoading(true);
     setError('');
@@ -114,6 +131,42 @@ export default function LoginPage() {
       setError(e instanceof Error ? e.message : '登录失败，服务暂不可用，请稍后重试');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleRequestPasswordReset = async () => {
+    if (!resetEmail) {
+      setResetMessage('请输入注册邮箱');
+      return;
+    }
+    setResetLoading(true);
+    setResetMessage('');
+    try {
+      await requestPasswordReset(resetEmail);
+      setResetMessage('如果邮箱存在，重置邮件已发送，请检查收件箱。');
+    } catch (e) {
+      setResetMessage(e instanceof Error ? e.message : '重置邮件发送失败');
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
+  const handleConfirmPasswordReset = async () => {
+    if (!resetToken || !resetPassword) {
+      setResetMessage('请输入邮件中的重置令牌和新密码');
+      return;
+    }
+    setResetLoading(true);
+    setResetMessage('');
+    try {
+      await confirmPasswordReset(resetToken, resetPassword);
+      setResetMessage('密码已重置，请使用新密码登录。');
+      setResetToken('');
+      setResetPassword('');
+    } catch (e) {
+      setResetMessage(e instanceof Error ? e.message : '密码重置失败');
+    } finally {
+      setResetLoading(false);
     }
   };
 
@@ -175,7 +228,7 @@ export default function LoginPage() {
             <div className="group">
               <div className="relative">
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-cyan-400 transition-colors">
-                  <User className="w-5 h-5" />
+                  <Mail className="w-5 h-5" />
                 </div>
                 <input
                   type="email"
@@ -284,20 +337,71 @@ export default function LoginPage() {
 
       {showForgotPassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-6" onClick={() => setShowForgotPassword(false)}>
-          <div className="w-full max-w-sm rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-6 shadow-2xl shadow-cyan-500/10" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-md rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-6 shadow-2xl shadow-cyan-500/10" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-white">忘记密码</h2>
               <button type="button" onClick={() => setShowForgotPassword(false)} className="p-2 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <p className="text-slate-300 leading-6">请联系管理员重置密码。</p>
+            <div className="space-y-3">
+              <label className="block">
+                <span className="text-xs text-slate-400">注册邮箱</span>
+                <div className="relative mt-1">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="w-full pl-10 pr-3 py-3 rounded-xl bg-slate-800/80 border border-slate-700/60 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50"
+                  />
+                </div>
+              </label>
+              <button
+                type="button"
+                onClick={handleRequestPasswordReset}
+                disabled={resetLoading}
+                className="w-full py-3 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-100 font-medium disabled:opacity-50 hover:bg-cyan-500/25 transition-colors"
+              >
+                发送重置邮件
+              </button>
+              <div className="h-px bg-slate-800" />
+              <label className="block">
+                <span className="text-xs text-slate-400">邮件令牌或链接中的 reset_token</span>
+                <div className="relative mt-1">
+                  <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <input
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                    placeholder="粘贴重置令牌"
+                    className="w-full pl-10 pr-3 py-3 rounded-xl bg-slate-800/80 border border-slate-700/60 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50"
+                  />
+                </div>
+              </label>
+              <label className="block">
+                <span className="text-xs text-slate-400">新密码</span>
+                <input
+                  type="password"
+                  value={resetPassword}
+                  onChange={(e) => setResetPassword(e.target.value)}
+                  placeholder="至少 6 位"
+                  className="mt-1 w-full px-3 py-3 rounded-xl bg-slate-800/80 border border-slate-700/60 text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50"
+                />
+              </label>
+              {resetMessage && (
+                <div className="rounded-xl bg-slate-800/70 border border-slate-700 px-3 py-2 text-sm text-slate-200">
+                  {resetMessage}
+                </div>
+              )}
+            </div>
             <button
               type="button"
-              onClick={() => setShowForgotPassword(false)}
-              className="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all"
+              onClick={handleConfirmPasswordReset}
+              disabled={resetLoading}
+              className="mt-6 w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-500 text-white font-medium hover:shadow-lg hover:shadow-cyan-500/25 transition-all disabled:opacity-60"
             >
-              我知道了
+              确认重置密码
             </button>
           </div>
         </div>

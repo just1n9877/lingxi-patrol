@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from typing import Annotated, Any
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, WithJsonSchema
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, WithJsonSchema, field_validator
 
 from app.models import FeedbackLabel, JobStatus, UserRole
 
@@ -41,10 +42,27 @@ class LoginRequest(BaseModel):
     password: str
 
 
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _normalize_email(value: str | None) -> str | None:
+    if value is None:
+        return None
+    email = value.strip().lower()
+    if not EMAIL_PATTERN.match(email):
+        raise ValueError("邮箱格式不正确")
+    return email
+
+
 class RegisterRequest(BaseModel):
     username: str = Field(..., min_length=3, max_length=64)
     email: str = Field(..., min_length=5, max_length=255)
     password: str = Field(..., min_length=6, max_length=128)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return _normalize_email(value) or value
 
 
 class TokenResponse(BaseModel):
@@ -77,6 +95,20 @@ class UserProfileUpdate(BaseModel):
 
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class PasswordResetRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, value: str) -> str:
+        return _normalize_email(value) or value
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(..., min_length=32, max_length=256)
     new_password: str = Field(..., min_length=6, max_length=128)
 
 
@@ -390,6 +422,9 @@ class AlertOut(BaseModel):
     ai_combined_score: float | None = Field(
         None, description="轨迹 ML+DL 综合异常分 0–1，高=更偏离园区正常模式"
     )
+    agent_analysis: dict[str, Any] | None = Field(
+        None, description="Security Operations Agent 对关键帧、轨迹、规则和反馈的告警研判"
+    )
 
     model_config = {"from_attributes": True}
 
@@ -414,6 +449,37 @@ class FeedbackOut(BaseModel):
 class AlertDetail(AlertOut):
     feedback: FeedbackOut | None = None
     correlations: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AlertAIAnalysisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+
+    id: int
+    alert_id: int
+    mode: str
+    provider: str
+    model: str
+    status: str
+    scene_summary: str
+    visual_risk_assessment: str
+    rule_evidence: str
+    identity_assessment: str
+    trajectory_assessment: str
+    false_positive_risk: str
+    recommended_action: str
+    confidence: float = Field(ge=0, le=1)
+    evidence_used: list[str] = Field(default_factory=list, validation_alias="evidence_used_json")
+    raw_model_output: str | None = None
+    error_message: str | None = None
+    created_at: UtcIsoZ
+
+
+class AIProviderStatusOut(BaseModel):
+    evidence_only_available: bool
+    ark_vision_configured: bool
+    openai_compatible_vision_configured: bool
+    deepseek_text_configured: bool
+    active_mode: str
 
 
 class FeedbackResult(BaseModel):

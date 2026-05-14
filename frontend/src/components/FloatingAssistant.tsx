@@ -16,7 +16,7 @@ export function FloatingAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
-      content: '我是灵犀巡防智能助手。你可以让我查询告警、说明字段、生成报告，或帮你创建规则。信息不全时我会先追问。',
+      content: '我是灵犀巡防 Security Operations Agent。可以研判告警、生成巡防报告，或先出规则草案并在你确认后写入。',
     },
   ]);
   const [input, setInput] = useState('');
@@ -80,11 +80,19 @@ export function FloatingAssistant() {
                 <Bot className="w-5 h-5 text-cyan-300" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white">灵犀巡防智能助手</p>
-                <p className="text-xs text-slate-500">全局可拖动 · 支持业务追问</p>
+                <p className="text-sm font-semibold text-white">Security Operations Agent</p>
+                <p className="text-xs text-slate-500">告警研判 · 规则配置 · 巡防报告</p>
               </div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="p-2 rounded-lg hover:bg-slate-700/60">
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(false);
+              }}
+              className="p-2 rounded-lg hover:bg-slate-700/60"
+            >
               <X className="w-4 h-4 text-slate-400" />
             </button>
           </div>
@@ -103,7 +111,7 @@ export function FloatingAssistant() {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-slate-400">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                正在分析你的指令…
+                正在研判你的指令…
               </div>
             )}
           </div>
@@ -119,7 +127,7 @@ export function FloatingAssistant() {
                   }
                 }}
                 rows={2}
-                placeholder="例如：帮我添加一条东门越线规则"
+                placeholder="例如：研判告警 1"
                 className="flex-1 resize-none rounded-xl bg-slate-800/80 border border-slate-700/60 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/50"
               />
               <button type="button" onClick={send} disabled={!input.trim() || loading} className="p-3 rounded-xl bg-cyan-500 text-white disabled:opacity-50">
@@ -136,7 +144,7 @@ export function FloatingAssistant() {
           onPointerMove={onDrag}
           onPointerUp={endDrag}
           className="group w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-500 to-emerald-500 text-white shadow-xl shadow-cyan-950/40 border border-white/20 flex items-center justify-center"
-          title="打开灵犀巡防智能助手，可拖动位置"
+          title="打开 Security Operations Agent，可拖动位置"
         >
           <MessageSquare className="w-7 h-7 group-hover:scale-110 transition-transform" />
           <Grip className="absolute -top-1 -right-1 w-5 h-5 text-cyan-100 bg-slate-900/80 rounded-full p-1" />

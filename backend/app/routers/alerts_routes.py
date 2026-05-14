@@ -16,6 +16,7 @@ from app.models import (
     User,
 )
 from app.schemas import (
+    AlertAIAnalysisOut,
     AlertDetail,
     AlertTrajectoryOut,
     FeedbackCreate,
@@ -23,6 +24,8 @@ from app.schemas import (
     FeedbackResult,
     TrajectoryPoint2D,
 )
+from app.security_agent import alert_agent_analysis
+from app.services.multimodal_analysis import run_alert_analysis
 from app.system_config_service import background_recalc_after_feedback, get_or_create_system_config
 
 router = APIRouter()
@@ -118,11 +121,12 @@ def _enrich_alerts(db: Session, alerts: list[Alert]) -> list[AlertDetail]:
                         "trajectory_features": s.features_json,
                         "ml_scores": s.ml_scores_json,
                         "ai_combined_score": _ai_combined_from_ml(s.ml_scores_json),
+                        "agent_analysis": alert_agent_analysis(db, a, s),
                     }
                 )
             )
         else:
-            out.append(base.model_copy(update=extra))
+            out.append(base.model_copy(update={**extra, "agent_analysis": alert_agent_analysis(db, a)}))
     return out
 
 
@@ -189,6 +193,41 @@ def get_alert_trajectory(
         narrative=_narrative_for_alert(alert, summary),
         alert_type=alert.alert_type,
     )
+
+
+@router.get("/{alert_id}/analysis", response_model=AlertAIAnalysisOut | None)
+def get_alert_analysis(
+    alert_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> AlertAIAnalysisOut | None:
+    from app.models import AlertAIAnalysis
+
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if alert is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found")
+    row = (
+        db.query(AlertAIAnalysis)
+        .filter(AlertAIAnalysis.alert_id == alert_id)
+        .order_by(AlertAIAnalysis.created_at.desc(), AlertAIAnalysis.id.desc())
+        .first()
+    )
+    return AlertAIAnalysisOut.model_validate(row) if row else None
+
+
+@router.post("/{alert_id}/analysis/run", response_model=AlertAIAnalysisOut)
+async def run_alert_analysis_endpoint(
+    alert_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> AlertAIAnalysisOut:
+    try:
+        row = await run_alert_analysis(db, alert_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found") from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
+    return AlertAIAnalysisOut.model_validate(row)
 
 
 @router.get("/{alert_id}", response_model=AlertDetail)

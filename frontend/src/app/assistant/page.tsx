@@ -21,27 +21,51 @@ interface Message {
 
 // 快捷问题
 const quickQuestions = [
-  { icon: Shield, text: '今日安全态势如何？', color: 'cyan' },
-  { icon: AlertTriangle, text: '有哪些待处理的告警？', color: 'amber' },
+  { icon: AlertTriangle, text: '研判告警 1', color: 'amber' },
+  { icon: Map, text: '东门晚上 10 点后有人进入就报警', color: 'purple' },
+  { icon: Shield, text: '生成今日巡防日报', color: 'cyan' },
   { icon: Camera, text: '查看摄像头在线状态', color: 'emerald' },
-  { icon: Map, text: '如何配置禁区和门口规则？', color: 'purple' },
 ];
+
+const quickQuestionClasses: Record<string, { card: string; iconBox: string; icon: string }> = {
+  amber: {
+    card: 'hover:border-amber-500/50',
+    iconBox: 'bg-amber-500/10 border-amber-500/20',
+    icon: 'text-amber-400',
+  },
+  purple: {
+    card: 'hover:border-purple-500/50',
+    iconBox: 'bg-purple-500/10 border-purple-500/20',
+    icon: 'text-purple-400',
+  },
+  cyan: {
+    card: 'hover:border-cyan-500/50',
+    iconBox: 'bg-cyan-500/10 border-cyan-500/20',
+    icon: 'text-cyan-400',
+  },
+  emerald: {
+    card: 'hover:border-emerald-500/50',
+    iconBox: 'bg-emerald-500/10 border-emerald-500/20',
+    icon: 'text-emerald-400',
+  },
+};
 
 // 建议操作
 const suggestedActions = [
-  '生成今日安全报告',
-  '分析周界告警趋势',
+  '生成今日巡防日报',
+  '生成近 7 日周报',
   '检查设备运行状态',
-  '优化识别算法参数',
+  '创建规则草案',
 ];
 
 const showAssistantSource = process.env.NEXT_PUBLIC_SHOW_ASSISTANT_SOURCE === 'true';
 
 function sourceLabel(source?: string): string | null {
-  if (!source || source === 'deepseek') return null;
-  if (source === 'assistant_action') return '已通过系统接口执行操作';
-  if (source.includes('no_deepseek_key')) return '当前电脑未检测到 DeepSeek 密钥，已使用本地助手回答';
-  if (source.includes('deepseek_error')) return 'DeepSeek 暂时不可用，已使用本地助手回答';
+  if (!source || source === 'deepseek' || source === 'volcengine_doubao') return null;
+  if (source === 'security_agent_action') return '已通过 Security Operations Agent 写入规则';
+  if (source === 'security_agent_rule_draft') return '规则草案已生成，确认前不会写入数据库';
+  if (source.includes('no_llm_key')) return '当前未检测到大模型密钥，已使用本地 Security Agent 回答';
+  if (source.includes('llm_error')) return '大模型暂时不可用，已使用本地 Security Agent 回答';
   return null;
 }
 
@@ -50,9 +74,9 @@ export default function AssistantPage() {
     {
       id: '1',
       role: 'assistant',
-      content: '您好！我是灵犀巡防智能助手，可以帮您：\n\n• 查询系统运行状态和安全态势\n• 分析告警数据并提供处理建议\n• 调取摄像头画面和人员通行记录\n• 生成各类统计报告\n• 信息完整时直接创建规则，信息不足时先追问\n\n请问有什么可以帮您的？',
+      content: '您好！我是灵犀巡防 Security Operations Agent，可以帮您：\n\n• 告警研判：解释高危程度、触发原因、证据和处置建议\n• 规则配置：先生成规则草案，确认后再写入数据库\n• 巡防报告：基于告警、摄像头状态和误报反馈生成日报/周报\n\n请直接下达安防任务。',
       timestamp: new Date(),
-      suggestions: ['今日安全态势如何？', '有哪些待处理的告警？', '生成今日报告']
+      suggestions: ['研判告警 1', '生成今日巡防日报', '东门晚上 10 点后有人进入就报警']
     }
   ]);
   const [inputValue, setInputValue] = useState('');
@@ -120,12 +144,12 @@ export default function AssistantPage() {
   return (
     <Sidebar currentPath="/assistant">
       <Header 
-        title="灵犀巡防 · 智能助手" 
-        subtitle="智能安防问答、数据分析与业务操作"
+        title="灵犀巡防 · Security Operations Agent" 
+        subtitle="告警研判、规则配置确认流、巡防日报/周报"
         statusBadge={
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30">
             <Bot className="w-4 h-4 text-cyan-400" />
-            <span className="text-cyan-400 text-sm font-medium">助手在线</span>
+            <span className="text-cyan-400 text-sm font-medium">Agent 在线</span>
           </div>
         }
       />
@@ -223,7 +247,7 @@ export default function AssistantPage() {
                     <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: '150ms' }} />
                     <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: '300ms' }} />
                   </div>
-                  <span className="text-sm text-slate-400">AI正在思考...</span>
+                  <span className="text-sm text-slate-400">Agent 正在研判...</span>
                 </div>
               </div>
             </div>
@@ -237,20 +261,23 @@ export default function AssistantPage() {
                 试试这样问我：
               </p>
               <div className="grid grid-cols-2 gap-3">
-                {quickQuestions.map((question, index) => (
-                  <button
-                    key={index}
-                    onClick={() => handleQuickQuestion(question.text)}
-                    className={`p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 hover:border-${question.color}-500/50 transition-all group text-left`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-lg bg-${question.color}-500/10 border border-${question.color}-500/20 flex items-center justify-center group-hover:scale-110 transition-transform`}>
-                        <question.icon className={`w-5 h-5 text-${question.color}-400`} />
+                {quickQuestions.map((question, index) => {
+                  const classes = quickQuestionClasses[question.color] ?? quickQuestionClasses.cyan;
+                  return (
+                    <button
+                      key={index}
+                      onClick={() => handleQuickQuestion(question.text)}
+                      className={`p-4 rounded-xl bg-slate-800/50 border border-slate-700/50 ${classes.card} transition-all group text-left`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-lg ${classes.iconBox} border flex items-center justify-center group-hover:scale-110 transition-transform`}>
+                          <question.icon className={`w-5 h-5 ${classes.icon}`} />
+                        </div>
+                        <span className="text-sm text-slate-300 group-hover:text-white transition-colors">{question.text}</span>
                       </div>
-                      <span className="text-sm text-slate-300 group-hover:text-white transition-colors">{question.text}</span>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

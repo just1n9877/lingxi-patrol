@@ -32,6 +32,16 @@ def default_config_path(project_root: Path) -> Path:
     return project_root / "config" / "pipeline_alerts.yaml"
 
 
+def resolve_weights_path(weights: str, project_root: Path) -> str:
+    path = Path(weights)
+    if path.is_absolute():
+        return str(path)
+    local_path = project_root / path
+    if local_path.exists():
+        return str(local_path)
+    return weights
+
+
 def load_pipeline_config(path: Path | None, project_root: Path) -> PipelineConfig:
     p = path or default_config_path(project_root)
     with p.open(encoding="utf-8") as f:
@@ -51,7 +61,7 @@ def load_pipeline_config(path: Path | None, project_root: Path) -> PipelineConfi
         simple_intrusion_mode=bool(ew.get("simple_intrusion_mode", False)),
         cooldown_sec=float(db.get("cooldown_sec", 10.0)),
         consecutive_frames_for_escalation=int(db.get("consecutive_frames_for_escalation", 5)),
-        weights=str(vid.get("weights", "yolov10s.pt")),
+        weights=resolve_weights_path(str(vid.get("weights", "yolov10s.pt")), project_root),
         conf=float(vid.get("conf", 0.35)),
         embedder_gpu=bool(int(vid.get("embedder_gpu", 0))),
         batch_insert_frames=int(raw.get("batch_insert_frames", 500)),

@@ -24,6 +24,13 @@ const statusConfig: Record<string, { color: string; bg: string; label: string }>
   offline: { color: 'text-slate-400', bg: 'bg-slate-500/10', label: '离线' },
 };
 
+const statTextColor: Record<string, string> = {
+  cyan: 'text-cyan-400',
+  emerald: 'text-emerald-400',
+  amber: 'text-amber-400',
+  slate: 'text-slate-400',
+};
+
 export default function DevicesPage() {
   const { data: devices, isLoading, error, mutate } = useSWR<Device[]>('devices', fetchDevices, {
     refreshInterval: 15000,
@@ -184,7 +191,7 @@ export default function DevicesPage() {
           ].map((stat, index) => (
             <div key={index} className="dashboard-card rounded-2xl p-4">
               <p className="text-sm text-slate-400 mb-1">{stat.label}</p>
-              <p className={`text-2xl font-bold ${stat.color === 'slate' ? 'text-slate-400' : `text-${stat.color}-400`}`}>{stat.value}</p>
+              <p className={`text-2xl font-bold ${statTextColor[stat.color] ?? 'text-slate-400'}`}>{stat.value}</p>
             </div>
           ))}
         </div>

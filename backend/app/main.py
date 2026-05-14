@@ -9,6 +9,7 @@ from app.config import settings
 from app.database import Base, SessionLocal, engine, ensure_sqlite_migrations
 from app.routers import (
     admin_routes,
+    ai_routes,
     assistant_routes,
     alerts_routes,
     auth_routes,
@@ -48,7 +49,10 @@ app = FastAPI(
 )
 
 app.include_router(auth_routes.router, prefix="/auth", tags=["auth"])
+app.include_router(ai_routes.router, prefix="/ai", tags=["ai"])
 app.include_router(alerts_routes.router, prefix="/alerts", tags=["alerts"])
+app.include_router(ai_routes.router, prefix="/api/ai", tags=["ai"], include_in_schema=False)
+app.include_router(alerts_routes.router, prefix="/api/alerts", tags=["alerts"], include_in_schema=False)
 app.include_router(cameras_routes.router, prefix="/cameras", tags=["cameras"])
 app.include_router(devices_routes.router, prefix="/devices", tags=["devices"])
 app.include_router(face_routes.router, prefix="/face", tags=["face"])

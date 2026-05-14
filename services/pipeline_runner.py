@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal, ensure_sqlite_migrations
 from app.model_registry import sync_active_version_from_db
 from app.models import Alert, AlertCorrelation, AnalysisJob, AtomicEvent, CompoundEvent, JobStatus, TrajectoryPoint, TrajectorySummary, ZoneTopology
+from app.services.multimodal_analysis import schedule_alert_analysis
 from app.system_config_service import effective_config_for_pipeline
 from app.unified_policy import combine_rule_and_ml_risk
 from ml.inference import default_seq_len_for_gru, score_trajectory
@@ -261,6 +262,7 @@ def run_pipeline_for_job(
                     db.flush()
                     _add_alert_enhancements(db, alert)
                     db.commit()
+                    schedule_alert_analysis(alert.id)
 
             if len(pending_rows) >= cfg.batch_insert_frames:
                 flush()
@@ -297,6 +299,7 @@ def run_pipeline_for_job(
                 db.query(TrajectorySummary).filter(TrajectorySummary.job_id == job_id).all()
             )
             emit_sep = ml_cfg.get("emit_separate_alerts", True)
+            new_ml_alerts: list[Alert] = []
             for s in summaries_rows:
                 pts = points_by_track.get(s.track_id, [])
                 seq = points_to_sequence(pts, fw, fh, seq_len=seq_len)
@@ -325,38 +328,40 @@ def run_pipeline_for_job(
                 if should_emit_iforest_alert(ml_blob, ml_cfg) and not _ml_alert_exists(
                     db, job_id, s.track_id, "trajectory_ml_iforest"
                 ):
-                    db.add(
-                        Alert(
-                            job_id=job_id,
-                            level="medium",
-                            alert_type="trajectory_ml_iforest",
-                            triggered_at=datetime.now(timezone.utc),
-                            track_id=s.track_id,
-                            camera_id=camera_id,
-                            reason="轨迹模型判定该目标偏离园区常态，需人工复核。",
-                            reason_json={"compound_event_type": "trajectory_ml_iforest", "model": "iforest"},
-                            keyframe_path=None,
-                            is_confirmed=False,
-                        )
+                    ml_alert = Alert(
+                        job_id=job_id,
+                        level="medium",
+                        alert_type="trajectory_ml_iforest",
+                        triggered_at=datetime.now(timezone.utc),
+                        track_id=s.track_id,
+                        camera_id=camera_id,
+                        reason="轨迹模型判定该目标偏离园区常态，需人工复核。",
+                        reason_json={"compound_event_type": "trajectory_ml_iforest", "model": "iforest"},
+                        keyframe_path=None,
+                        is_confirmed=False,
                     )
+                    db.add(ml_alert)
+                    new_ml_alerts.append(ml_alert)
                 if should_emit_gru_alert(ml_blob, ml_cfg) and not _ml_alert_exists(
                     db, job_id, s.track_id, "trajectory_ml_gru"
                 ):
-                    db.add(
-                        Alert(
-                            job_id=job_id,
-                            level="medium",
-                            alert_type="trajectory_ml_gru",
-                            triggered_at=datetime.now(timezone.utc),
-                            track_id=s.track_id,
-                            camera_id=camera_id,
-                            reason="GRU 轨迹模型判定该目标偏离园区常态，需人工复核。",
-                            reason_json={"compound_event_type": "trajectory_ml_gru", "model": "gru_ae"},
-                            keyframe_path=None,
-                            is_confirmed=False,
-                        )
+                    ml_alert = Alert(
+                        job_id=job_id,
+                        level="medium",
+                        alert_type="trajectory_ml_gru",
+                        triggered_at=datetime.now(timezone.utc),
+                        track_id=s.track_id,
+                        camera_id=camera_id,
+                        reason="GRU 轨迹模型判定该目标偏离园区常态，需人工复核。",
+                        reason_json={"compound_event_type": "trajectory_ml_gru", "model": "gru_ae"},
+                        keyframe_path=None,
+                        is_confirmed=False,
                     )
+                    db.add(ml_alert)
+                    new_ml_alerts.append(ml_alert)
             db.commit()
+            for ml_alert in new_ml_alerts:
+                schedule_alert_analysis(ml_alert.id)
 
         job.status = JobStatus.completed
         job.error_message = None
